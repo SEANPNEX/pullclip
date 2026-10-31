@@ -11,8 +11,10 @@ Set-Location (Join-Path $PSScriptRoot '..')
 
 if (-not (Test-Path .buildenv\Scripts\briefcase.exe)) {
     Write-Host 'Setting up build tools in .buildenv...'
-    $py = if (Get-Command py -ErrorAction SilentlyContinue) { 'py' } else { 'python' }
-    & $py -3 -m venv .buildenv
+    # The app bundles whichever Python builds it, so prefer `python` on PATH (CI pins 3.12 there)
+    # over the `py` launcher, which picks the newest installed version.
+    if (Get-Command python -ErrorAction SilentlyContinue) { python -m venv .buildenv }
+    else { py -3 -m venv .buildenv }
     .buildenv\Scripts\python -m pip install -q --disable-pip-version-check briefcase
 }
 $briefcase = '.buildenv\Scripts\briefcase.exe'
