@@ -9,7 +9,7 @@ Native apps for **macOS**, **Windows** and **Android**. Everything runs on your 
 | Platform | Package | Size |
 | --- | --- | --- |
 | macOS 12+ (Apple Silicon or Intel) | `.dmg` with `Pullclip.app` | 22 MB |
-| Windows 10/11 (x64) | `.msi` installer or portable `.zip` | ~25 MB (est.) |
+| Windows 10/11 (x64) | `.msi` installer or portable `.zip` | 20 MB / 24 MB |
 | Android 10+ (arm64) | `.apk` | 33 MB |
 
 ## Using it
