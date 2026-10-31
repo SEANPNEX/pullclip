@@ -1,0 +1,79 @@
+# Packaging config for BeeWare Briefcase (https://briefcase.readthedocs.io).
+# Build with the scripts in ./scripts — they fetch ffmpeg first.
+
+[tool.briefcase]
+project_name = "Pullclip"
+bundle = "app.pullclip"
+version = "1.0.0"
+url = "https://github.com/SEANPNEX/pullclip"
+license = "MIT"  # ffmpeg is built without GPL parts (LGPL); yt-dlp is Unlicense
+author = "Pullclip"
+author_email = "noreply@example.com"
+
+[tool.briefcase.app.pullclip]
+formal_name = "Pullclip"
+description = "Download videos from YouTube, Shorts and X — as MP4, M4A or GIF."
+long_description = "A small local downloader with a simple UI. Everything runs on your device."
+icon = "icons/pullclip"
+sources = ["src/pullclip"]
+test_sources = ["tests"]
+requires = ["yt-dlp", "yt-dlp-ejs", "certifi"]  # bundled Python has no system CA store
+test_requires = ["pytest"]
+# Trim parts of Python/Toga the app never uses (~50 MB on macOS).
+cleanup_paths = [
+    "**/python3.*/test", "**/python3.*/idlelib", "**/python3.*/tkinter", "**/python3.*/turtledemo",
+    "**/python3.*/ensurepip", "**/python3.*/lib2to3", "**/python3.*/pydoc_data",
+    "**/lib-dynload/_test*", "**/lib-dynload/_tkinter*", "**/lib-dynload/xxlimited*", "**/lib-dynload/_ctypes_test*",
+    "**/lib/tcl8*", "**/lib/tk8*", "**/lib/itcl*", "**/lib/thread2*", "**/lib/libtcl*", "**/lib/libtk*", "**/lib/Tk.*",
+    # Toga only needs fontTools.ttLib (for custom fonts, which we don't use).
+    "**/fontTools/feaLib", "**/fontTools/varLib", "**/fontTools/qu2cu", "**/fontTools/cu2qu",
+    "**/fontTools/subset", "**/fontTools/designspaceLib", "**/fontTools/ufoLib", "**/fontTools/voltLib",
+    "**/fontTools/mtiLib", "**/fontTools/merge", "**/fontTools/otlLib", "**/fontTools/svgLib",
+]
+
+[tool.briefcase.app.pullclip.macOS]
+universal_build = false  # one arch per build keeps the bundled ffmpeg small
+min_os_version = "12.0"
+requires = ["toga-cocoa~=0.5.0", "std-nslog~=2.0.0"]
+
+[tool.briefcase.app.pullclip.windows]
+requires = ["toga-winforms~=0.5.0"]
+
+[tool.briefcase.app.pullclip.linux]
+requires = ["toga-gtk~=0.5.0"]
+
+[tool.briefcase.app.pullclip.android]
+requires = ["toga-android~=0.5.0"]
+min_os_version = "29"  # API level (Android 10): MediaStore paths for Movies/Pictures/Music
+android_abis = ["arm64-v8a"]  # every phone from the last ~8 years; keeps the APK small
+# Replaces the shared list: Android zips its stdlib, but must not ship the desktop ffmpeg in bin/.
+cleanup_paths = ["**/pullclip/bin"]
+base_theme = "Theme.MaterialComponents.DayNight.DarkActionBar"  # action bar is hidden by toga.Window
+# "Share → Pullclip" from the YouTube / X apps.
+android_manifest_activity_extra_content = """
+<intent-filter>
+    <action android:name="android.intent.action.SEND" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="text/plain" />
+</intent-filter>
+"""
+build_gradle_dependencies = [
+    "com.google.android.material:material:1.13.0",
+    "androidx.webkit:webkit:1.15.0",
+]
+# ffmpeg (built by scripts/build_ffmpeg.sh android) ships as lib/arm64-v8a/libffmpeg.so, the only
+# place Android lets an app execute a binary from; legacy packaging unpacks it on install.
+build_gradle_extra_content = """
+android {
+    sourceSets {
+        main {
+            jniLibs.srcDirs += [file("${rootDir}/../../../../vendor/android/jniLibs")]
+        }
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
+"""

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+bin/
+.DS_Store
+build/
+dist/
+logs/
+.buildenv/
+src/pullclip/bin/
+vendor/
+.claude/
+.briefcase/
