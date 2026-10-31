@@ -10,7 +10,7 @@ if [ -z "$PY" ]; then
   exit 1
 fi
 if [ ! -x .venv/bin/python ]; then
-  echo "First run: setting up (about 10 MB)…"
+  echo "First run: setting up (about 10 MB)..."
   "$PY" -m venv .venv
   .venv/bin/python -m pip install -q --disable-pip-version-check -r requirements.txt
   touch .venv/.last-update

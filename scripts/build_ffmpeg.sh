@@ -19,7 +19,7 @@ JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 mkdir -p "$WORK"
 cd "$WORK"
 if [ ! -d "ffmpeg-$VERSION" ]; then
-  echo "Downloading ffmpeg $VERSION…"
+  echo "Downloading ffmpeg $VERSION..."
   if curl -fsSL --retry 4 --retry-all-errors -o "ffmpeg-$VERSION.tar.xz" "https://ffmpeg.org/releases/ffmpeg-$VERSION.tar.xz"; then
     tar xf "ffmpeg-$VERSION.tar.xz"
   else  # official GitHub mirror of the same release tag

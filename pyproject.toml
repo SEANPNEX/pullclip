@@ -7,6 +7,7 @@ bundle = "app.pullclip"
 version = "1.0.0"
 url = "https://github.com/SEANPNEX/pullclip"
 license = "MIT"  # ffmpeg is built without GPL parts (LGPL); yt-dlp is Unlicense
+license-files = ["LICENSE"]
 author = "Pullclip"
 author_email = "noreply@example.com"
 
