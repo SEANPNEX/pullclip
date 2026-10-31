@@ -226,7 +226,7 @@ def open_browser(url):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Local video downloader (YouTube, Shorts, X).')
+    ap = argparse.ArgumentParser(description='Local video downloader (YouTube, Shorts, X, Bilibili).')
     ap.add_argument('--port', type=int, default=8765)
     ap.add_argument('--lan', action='store_true', help='also accept connections from other devices on your network')
     ap.add_argument('--out', help='download folder')

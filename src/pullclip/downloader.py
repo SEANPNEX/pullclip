@@ -19,7 +19,8 @@ QUALITIES = ('best', '1080', '720', '480')
 MODES = ('video', 'audio', 'gif')
 
 APP_DIR = Path(__file__).resolve().parent
-_URL_RE = re.compile(r'https?://[^\s<>"\']+')
+# ASCII only: Bilibili/Chinese share text runs words straight into the link ("…https://b23.tv/abc哔哩哔哩").
+_URL_RE = re.compile(r'https?://[^\s<>"\'\u0080-\U0010ffff]+')
 
 
 # ---------- environment ----------
@@ -79,6 +80,8 @@ def classify_site(url):
         return 'youtube'
     if host in ('x.com', 'twitter.com', 'fixupx.com', 'fxtwitter.com', 'vxtwitter.com'):
         return 'x'
+    if host in ('bilibili.com', 'b23.tv', 'bilibili.tv', 'space.bilibili.com') or host.endswith('.bilibili.com'):
+        return 'bilibili'
     return 'other'
 
 
@@ -94,6 +97,8 @@ def summarize_info(info):
     thumb = info.get('thumbnail')
     if not thumb and info.get('thumbnails'):
         thumb = info['thumbnails'][-1].get('url')
+    if thumb and thumb.startswith('http://'):
+        thumb = 'https://' + thumb[7:]  # Bilibili hands out http:// links; Android's WebView blocks those
     duration = info.get('duration')
     return {
         'title': info.get('title') or info.get('id') or 'Untitled',
@@ -111,10 +116,11 @@ def format_options(mode, quality, has_ffmpeg):
     height = None if quality == 'best' else int(quality)
     res = [f'res:{height}'] if height else ['res']
     if mode == 'audio':
-        # M4A (AAC): plays everywhere and YouTube/X serve it natively, so usually no re-encode.
+        # M4A (AAC): plays everywhere and YouTube/X/Bilibili serve it natively, so usually no re-encode.
         return {'format': 'ba[ext=m4a]/ba/b', 'format_sort': ['acodec:m4a']}
     if mode == 'gif':
-        return {'format': 'bv*/b', 'format_sort': ['res:720', 'vcodec:h264']}
+        # Codec before resolution: Bilibili often serves AV1 too, which our minimal ffmpeg can't decode.
+        return {'format': 'bv*/b', 'format_sort': ['vcodec:h264', 'res:720']}
     if not has_ffmpeg:
         # Can't merge separate streams; take the best single file that has both.
         return {'format': 'b', 'format_sort': res + ['vcodec:h264']}
@@ -122,8 +128,11 @@ def format_options(mode, quality, has_ffmpeg):
     return {'format': 'bv*+ba/b', 'format_sort': sort, 'merge_output_format': 'mp4'}
 
 
-def gif_command(ffmpeg, src, dst, fps=15, width=480):
-    vf = (f"fps={fps},scale=w='min({width},iw)':h=-1:flags=lanczos,split[a][b];"
+def gif_command(ffmpeg, src, dst, fps=15, size=480):
+    # `size` caps the longest side (never upscales), so a vertical 1080x1920 Short becomes 270x480
+    # rather than 480x853 -- about a third of the pixels, and a much lighter GIF.
+    scale = f"scale=w='min({size},iw)':h='min({size},ih)':force_original_aspect_ratio=decrease:flags=lanczos"
+    vf = (f"fps={fps},{scale},split[a][b];"
           "[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle")
     return [ffmpeg, '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
             '-t', str(GIF_MAX_SECONDS + 1), '-i', str(src), '-vf', vf, '-loop', '0',

@@ -203,13 +203,13 @@
   <div class="card warn" id="warn"></div>
 
   <form class="card search" id="form" autocomplete="off">
-    <input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Paste a YouTube, Shorts or X link" aria-label="Video link">
+    <input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Paste a YouTube, X or Bilibili link" aria-label="Video link">
     <button type="button" class="btn paste" id="pasteBtn" aria-label="Paste from clipboard">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg><span>Paste</span>
     </button>
     <button class="btn primary" id="fetchBtn">Fetch</button>
   </form>
-  <p class="hint" id="hint">Works with youtube.com, youtu.be, Shorts and x.com / twitter.com links.</p>
+  <p class="hint" id="hint">Works with YouTube (incl. Shorts), X / Twitter and Bilibili (incl. b23.tv) links.</p>
 
   <section class="card result" id="result" aria-live="polite"></section>
 
@@ -228,7 +228,7 @@ const ICON = {
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   retry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4"/></svg>',
 };
-const SITE = { youtube: 'YouTube', x: 'X', other: 'Web' };
+const SITE = { youtube: 'YouTube', x: 'X', bilibili: 'Bilibili', other: 'Web' };
 const STATUS = { queued: 'Waiting…', starting: 'Preparing…', downloading: 'Downloading', processing: 'Finishing up…', converting: 'Making GIF', done: 'Done', error: 'Failed', cancelled: 'Cancelled' };
 const ACTIVE = new Set(['queued', 'starting', 'downloading', 'processing', 'converting']);
 
@@ -344,11 +344,11 @@ function renderResult() {
   } else if (S.mode === 'audio') {
     opts = `<div class="note">M4A (AAC) · original quality, plays on any device</div>`;
   } else {
-    opts = `<div class="opt-row"><span>Width</span><div class="pills">${[320, 480, 640].map(w =>
+    opts = `<div class="opt-row"><span>Size</span><div class="pills">${[320, 480, 640].map(w =>
       `<button class="pill" data-w="${w}" aria-pressed="${S.width === w}">${w}px</button>`).join('')}</div></div>
       <div class="opt-row"><span>Smooth</span><div class="pills">${[10, 15, 20].map(f =>
       `<button class="pill" data-f="${f}" aria-pressed="${S.fps === f}">${f} fps</button>`).join('')}</div></div>
-      <div class="note">Smaller width and fps make lighter files.</div>`;
+      <div class="note">Longest side. Smaller size and fps make lighter files.</div>`;
   }
   r.innerHTML = `
     <div class="media">

@@ -1,6 +1,6 @@
 # Pullclip
 
-A small video downloader for **YouTube** (including **Shorts**) and **X / Twitter**.
+A small video downloader for **YouTube** (including **Shorts**), **X / Twitter** and **Bilibili**.
 Save as MP4, M4A audio, or — for clips up to 20 seconds — an animated **GIF**.
 
 Native apps for **macOS**, **Windows** and **Android**. Everything runs on your device: the app embeds
@@ -15,7 +15,7 @@ Native apps for **macOS**, **Windows** and **Android**. Everything runs on your 
 ## Using it
 
 1. Paste a link (Paste button, or paste into the box — it fetches automatically).
-   On Android you can also **Share → Pullclip** from the YouTube or X app.
+   On Android you can also **Share → Pullclip** from the YouTube, X or Bilibili app.
 2. Pick **Video** (Best / 1080p / 720p / 480p, MP4), **Audio** (M4A) or **GIF** (width + fps).
    GIF is only offered for clips up to 20 seconds.
 3. Download. Open the file or show it in its folder when done.
@@ -25,6 +25,12 @@ Where files go: `~/Downloads/Pullclip` on macOS/Windows; on Android, **Movies/Pu
 
 Posts with several videos (X) show a picker. For login-only or age-restricted posts on desktop,
 open Settings → **Use browser cookies** and pick the browser you're signed into.
+
+**Bilibili:** `bilibili.com/video/…` and `b23.tv` short links both work, including the app's share text.
+For multi-part videos (分P), copy the link of the part you want (it ends in `?p=N`); a link without
+`?p=` downloads part 1. Without signing in, Bilibili serves 480p–1080p depending on the video; use
+browser cookies (desktop) for higher qualities or member-only videos. Paid or region-locked anime and
+courses (番剧/课堂) won't download.
 
 The apps keep yt-dlp up to date themselves (checked daily, applied on next launch), since YouTube
 and X change often.
