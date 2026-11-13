@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+  // Android app WebView ("; wv)" in its UA): the page often loads before the view has its final
+  // size and keeps a stale zoom (opens magnified and cut off). Pin the scale; browsers keep pinch-zoom.
+  if (/; wv\)/.test(navigator.userAgent))
+    document.querySelector('meta[name=viewport]').content += ', minimum-scale=1, maximum-scale=1';
+</script>
 <meta name="color-scheme" content="light dark">
 <title>Pullclip</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235b5bf7'/%3E%3Cpath d='M16 8v12m-5-5 5 5 5-5M10 24h12' stroke='white' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
