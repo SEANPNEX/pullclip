@@ -204,6 +204,12 @@ class Helpers(unittest.TestCase):
 
 
 class EngineTests(unittest.TestCase):
+    def _engine(self, d, ffmpeg):
+        e = Engine(d)
+        self.assertTrue(e.ffmpeg_ready.wait(5))
+        e.ffmpeg = ffmpeg
+        return e
+
     def test_status_reports_gif_warn_seconds(self):
         with tempfile.TemporaryDirectory() as d:
             e = Engine(d)
@@ -222,9 +228,7 @@ class EngineTests(unittest.TestCase):
 
     def test_start_validates_and_clamps_range(self):
         with tempfile.TemporaryDirectory() as d:
-            e = Engine(d)
-            e.ffmpeg = 'ffmpeg'
-            e.ffmpeg_ready.set()
+            e = self._engine(d, 'ffmpeg')
             e._run = lambda job: None
             with self.assertRaises(ValueError):
                 e.start({'url': 'not a link'})
@@ -243,9 +247,7 @@ class EngineTests(unittest.TestCase):
 
     def test_direct_gif_allowed_without_ffmpeg_and_ignores_range(self):
         with tempfile.TemporaryDirectory() as d:
-            e = Engine(d)
-            e.ffmpeg = None
-            e.ffmpeg_ready.set()
+            e = self._engine(d, None)
             e._run = lambda job: None
             with self.assertRaises(ValueError):
                 e.start({'url': 'https://youtu.be/abc', 'mode': 'gif'})
@@ -284,9 +286,7 @@ class EngineTests(unittest.TestCase):
         base = f'http://127.0.0.1:{server.server_port}'
         try:
             with tempfile.TemporaryDirectory() as d:
-                e = Engine(d)
-                e.ffmpeg = None
-                e.ffmpeg_ready.set()
+                e = self._engine(d, None)
 
                 p1 = e.probe(f'{base}/Rotating_earth_%28large%29.gif?foo=bar')
                 self.assertEqual(p1['site'], 'other')
@@ -332,9 +332,7 @@ class EngineTests(unittest.TestCase):
 
     def test_to_gif_uses_range_and_span_progress(self):
         with tempfile.TemporaryDirectory() as d:
-            e = Engine(d)
-            e.ffmpeg = 'ffmpeg'
-            e.ffmpeg_ready.set()
+            e = self._engine(d, 'ffmpeg')
             src = Path(d) / 'clip [id].mp4'
             src.write_bytes(b'video')
             from pullclip.downloader import Job
@@ -395,9 +393,7 @@ class EngineTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with tempfile.TemporaryDirectory() as d:
-                e = Engine(d)
-                e.ffmpeg = None
-                e.ffmpeg_ready.set()
+                e = self._engine(d, None)
                 job = e.start({'url': f'http://127.0.0.1:{server.server_port}/slow.gif', 'mode': 'gif'})
                 self.assertTrue(first_chunk_sent.wait(3))
                 e.cancel(job['id'])
@@ -418,9 +414,7 @@ class EngineTests(unittest.TestCase):
 
     def test_retry_preserves_range_and_download_clamps_end(self):
         with tempfile.TemporaryDirectory() as d:
-            e = Engine(d)
-            e.ffmpeg = 'ffmpeg'
-            e.ffmpeg_ready.set()
+            e = self._engine(d, 'ffmpeg')
             e._run = lambda job: None
             j = e.start({'url': 'https://youtu.be/abc', 'mode': 'gif', 'start': 12, 'end': 90})
             self.assertEqual(j['start'], 12.0)
