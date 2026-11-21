@@ -108,10 +108,55 @@
   .seg button small { font-size: 11px; font-weight: 500; opacity: .8; }
   .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
   .seg button:disabled { opacity: .45; cursor: not-allowed; }
+  .seg.one { grid-template-columns: 1fr; }
+  .seg button[hidden] { display: none; }
 
   .opts { display: flex; flex-direction: column; gap: 10px; margin: 14px 2px 16px; }
   .opt-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .opt-row > span { color: var(--muted); font-size: 13px; width: 56px; }
+  .range-row { align-items: flex-start; }
+  .range-row > span { padding-top: 7px; }
+  .range-ctrl { flex: 1; min-width: 0; }
+  .range-inputs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .time-field {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px;
+    padding: 5px 9px; transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .time-field:focus-within { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .time-field.invalid { border-color: var(--danger); }
+  .time-field span { font-size: 11.5px; color: var(--muted); font-weight: 500; user-select: none; }
+  .time-field input {
+    width: 58px; min-width: 0; border: 0; background: transparent; padding: 0; outline: none;
+    font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right;
+  }
+  .range-sep { color: var(--muted); font-size: 13px; }
+  .range-len { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; padding-left: 2px; }
+  .dual-range { position: relative; height: 28px; display: flex; align-items: center; margin-top: 6px; touch-action: none; }
+  .dual-track { position: absolute; left: 0; right: 0; height: 5px; border-radius: 999px; background: var(--surface-2); pointer-events: none; }
+  .dual-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: var(--accent); }
+  .dual-range input[type="range"] {
+    position: absolute; left: 0; width: 100%; height: 28px; margin: 0;
+    background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none;
+  }
+  .dual-range input[type="range"]:focus-visible { outline: none; }
+  .dual-range input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; pointer-events: auto; cursor: grab;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--surface);
+    box-shadow: 0 1px 4px rgb(0 0 0 / .28); -webkit-tap-highlight-color: transparent;
+  }
+  .dual-range input[type="range"]::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.12); }
+  .dual-range input[type="range"]:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px var(--accent-soft), 0 1px 4px rgb(0 0 0 / .28);
+  }
+  .dual-range input[type="range"]::-moz-range-thumb {
+    pointer-events: auto; cursor: grab;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--surface);
+    box-shadow: 0 1px 4px rgb(0 0 0 / .28);
+  }
+  .range-err { color: var(--danger); font-size: 12.5px; margin-top: 4px; }
   .pills { display: flex; gap: 6px; flex-wrap: wrap; }
   .pill {
     border: 1px solid var(--border); background: transparent; border-radius: 999px; padding: 5px 12px;
@@ -174,6 +219,8 @@
     .thumb { width: 120px; }
     .thumb.vertical { width: 68px; }
     .search .btn.paste span { display: none; }
+    .range-row { gap: 6px; }
+    .range-row > span { width: 100%; padding-top: 0; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -238,7 +285,10 @@ const SITE = { youtube: 'YouTube', x: 'X', bilibili: 'Bilibili', other: 'Web' };
 const STATUS = { queued: 'Waiting…', starting: 'Preparing…', downloading: 'Downloading', processing: 'Finishing up…', converting: 'Making GIF', done: 'Done', error: 'Failed', cancelled: 'Cancelled' };
 const ACTIVE = new Set(['queued', 'starting', 'downloading', 'processing', 'converting']);
 
-const S = { status: {}, probe: null, item: 0, mode: 'video', quality: 'best', width: 480, fps: 15, jobs: [], busy: false };
+const S = {
+  status: {}, probe: null, item: 0, mode: 'video', quality: 'best', width: 480, fps: 15,
+  start: null, end: null, badStart: null, badEnd: null, autoGif: false, jobs: [], busy: false,
+};
 
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {
@@ -324,9 +374,20 @@ async function probe() {
 }
 
 function current() { return S.probe.items[S.item]; }
+function isGifOk(it) { return !!(it.gif_ok && (S.status.ffmpeg || it.gif_kind === 'file')); }
 function pickDefaults() {
-  const it = current();
-  if (S.mode === 'gif' && !(it.gif_ok && S.status.ffmpeg)) S.mode = 'video';
+  const it = current(), gifOk = isGifOk(it);
+  S.start = null; S.end = null; S.badStart = null; S.badEnd = null;
+  const prevMode = S.mode;
+  if (it.native_gif && gifOk) {
+    S.mode = 'gif';
+    S.autoGif = prevMode !== 'gif' || S.autoGif;
+  } else if (S.mode === 'gif' && (!gifOk || S.autoGif)) {
+    S.mode = 'video';
+    S.autoGif = false;
+  } else {
+    S.autoGif = false;
+  }
   const q = qualities(it);
   if (!q.includes(S.quality)) S.quality = 'best';
 }
@@ -337,25 +398,133 @@ function qualities(it) {
   return q;
 }
 
+function fmtInputTime(s) {
+  if (s == null) return '';
+  const r = Math.round(s * 100) / 100;
+  const whole = Math.floor(r), frac = Math.round((r - whole) * 100);
+  if (frac === 0) return fmtDur(whole);
+  return fmtDur(whole) + '.' + String(frac).padStart(2, '0').replace(/0+$/, '');
+}
+
+function parseTime(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return null;
+  if (/^\d+(?:\.\d+)?$/.test(s)) return Number(s);
+  const parts = s.split(':');
+  if (parts.length === 2) {
+    const [m, sec] = parts;
+    if (!/^\d+$/.test(m) || !/^\d{1,2}(?:\.\d+)?$/.test(sec)) return NaN;
+    const sv = Number(sec);
+    return sv < 60 ? Number(m) * 60 + sv : NaN;
+  }
+  if (parts.length === 3) {
+    const [h, m, sec] = parts;
+    if (!/^\d+$/.test(h) || !/^\d{1,2}$/.test(m) || !/^\d{1,2}(?:\.\d+)?$/.test(sec)) return NaN;
+    const mv = Number(m), sv = Number(sec);
+    return mv < 60 && sv < 60 ? Number(h) * 3600 + mv * 60 + sv : NaN;
+  }
+  return NaN;
+}
+
+function rangeInfo(it = current()) {
+  const dur = it.duration != null && it.duration > 0 ? it.duration : null;
+  if (S.badStart != null || S.badEnd != null) {
+    return { valid: false, error: 'Use seconds or m:ss (e.g. 0:15)', start: S.start ?? 0, end: S.end ?? dur, span: null, warn: false };
+  }
+  const start = S.start ?? 0;
+  const end = S.end !== null ? S.end : dur;
+  if (start < 0 || (dur !== null && start >= dur)) {
+    return { valid: false, error: 'Start must be before End', start, end, span: 0, warn: false };
+  }
+  if (end !== null && end <= start) {
+    return { valid: false, error: 'End must be after Start', start, end, span: 0, warn: false };
+  }
+  const span = end !== null ? Math.max(0, end - start) : null;
+  const warnSec = Number.isFinite(Number(S.status.gif_warn_seconds)) ? Number(S.status.gif_warn_seconds) : 30;
+  return { valid: true, error: '', start, end, span, warn: span !== null && span > warnSec };
+}
+
+function syncRangeUI({ formatInputs = false } = {}) {
+  if (!S.probe || S.mode !== 'gif') return;
+  const it = current();
+  if (it.gif_kind === 'file') return;
+  const dur = it.duration != null && it.duration > 0 ? it.duration : null;
+  const info = rangeInfo(it);
+  const startEl = $('#gifStart'), endEl = $('#gifEnd');
+  if (formatInputs) {
+    if (startEl && S.badStart == null) startEl.value = fmtInputTime(S.start ?? 0);
+    if (endEl && S.badEnd == null) endEl.value = S.end !== null ? fmtInputTime(S.end) : (dur !== null ? fmtDur(dur) : '');
+  }
+  if (startEl) startEl.closest('.time-field').classList.toggle('invalid', S.badStart != null || (!info.valid && S.badEnd == null));
+  if (endEl) endEl.closest('.time-field').classList.toggle('invalid', S.badEnd != null || (!info.valid && S.badStart == null));
+
+  const sr = $('#gifStartRange'), er = $('#gifEndRange'), fill = $('#gifRangeFill');
+  if (dur !== null && sr && er && fill) {
+    const sv = Math.min(dur, Math.max(0, info.start));
+    const ev = Math.min(dur, Math.max(0, info.end ?? dur));
+    sr.value = sv;
+    er.value = ev;
+    const lp = (sv / dur) * 100, rp = (Math.max(sv, ev) / dur) * 100;
+    fill.style.left = lp + '%';
+    fill.style.width = Math.max(0, rp - lp) + '%';
+    sr.style.zIndex = sv > dur * 0.5 ? 4 : 2;
+    er.style.zIndex = 3;
+  }
+
+  const lenEl = $('#gifLen'), errEl = $('#gifErr'), warnEl = $('#gifWarn'), goBtn = $('#goBtn');
+  if (lenEl) {
+    if (!info.valid) lenEl.textContent = '';
+    else if (info.span !== null) lenEl.textContent = info.span > 0 && info.span < 0.5 ? '0:01' : fmtDur(info.span);
+    else lenEl.textContent = info.start > 0 ? `from ${fmtDur(info.start)}` : 'full clip';
+  }
+  if (errEl) { errEl.textContent = info.error; errEl.hidden = info.valid; }
+  if (warnEl) warnEl.hidden = !(info.valid && info.warn);
+  if (goBtn) goBtn.disabled = !info.valid;
+}
+
 function renderResult() {
-  const it = current(), p = S.probe, gifOk = it.gif_ok && S.status.ffmpeg;
+  const it = current(), p = S.probe, gifOk = isGifOk(it), isFile = it.gif_kind === 'file';
   const r = $('#result');
   r.className = 'card result show';
   const label = h => h === 'best' ? `Best${it.heights[0] ? ' · ' + it.heights[0] + 'p' : ''}` : h + 'p';
-  let opts = '';
+  let opts = '', canGo = true;
   if (S.mode === 'video') {
     opts = `<div class="opt-row"><span>Quality</span><div class="pills">${qualities(it).map(q =>
       `<button class="pill" data-q="${q}" aria-pressed="${S.quality === q}">${label(q)}</button>`).join('')}</div></div>
       <div class="note">MP4${S.status.ffmpeg ? '' : ' · limited to single-file formats without ffmpeg'}</div>`;
   } else if (S.mode === 'audio') {
     opts = `<div class="note">M4A (AAC) · original quality, plays on any device</div>`;
+  } else if (isFile) {
+    opts = `<div class="note">Original GIF file · saved as-is</div>`;
   } else {
+    const dur = it.duration != null && it.duration > 0 ? it.duration : null;
+    const info = rangeInfo(it);
+    canGo = info.valid;
+    const startVal = S.badStart != null ? S.badStart : fmtInputTime(S.start ?? 0);
+    const endVal = S.badEnd != null ? S.badEnd : (S.end !== null ? fmtInputTime(S.end) : (dur !== null ? fmtDur(dur) : ''));
     opts = `<div class="opt-row"><span>Size</span><div class="pills">${[320, 480, 640].map(w =>
       `<button class="pill" data-w="${w}" aria-pressed="${S.width === w}">${w}px</button>`).join('')}</div></div>
       <div class="opt-row"><span>Smooth</span><div class="pills">${[10, 15, 20].map(f =>
       `<button class="pill" data-f="${f}" aria-pressed="${S.fps === f}">${f} fps</button>`).join('')}</div></div>
+      <div class="opt-row range-row"><span>Range</span><div class="range-ctrl">
+        <div class="range-inputs">
+          <label class="time-field"><span>Start</span><input id="gifStart" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" value="${esc(startVal)}"></label>
+          <span class="range-sep">–</span>
+          <label class="time-field"><span>End</span><input id="gifEnd" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="End" value="${esc(endVal)}"></label>
+          <span class="range-len" id="gifLen"></span>
+        </div>
+        ${dur !== null ? `<div class="dual-range" id="gifDualRange">
+          <div class="dual-track"><div class="dual-fill" id="gifRangeFill"></div></div>
+          <input id="gifStartRange" type="range" min="0" max="${dur}" step="any" aria-label="Start time">
+          <input id="gifEndRange" type="range" min="0" max="${dur}" step="any" aria-label="End time">
+        </div>` : ''}
+        <div class="range-err" id="gifErr" hidden></div>
+      </div></div>
+      <div class="note" id="gifWarn" hidden>Long GIFs get big — consider a shorter range, smaller size or lower fps.</div>
       <div class="note">Longest side. Smaller size and fps make lighter files.</div>`;
   }
+  const gifTitle = gifOk ? '' : (it.gif_ok ? 'Needs ffmpeg' : 'No video');
+  const gifSub = gifOk ? (isFile ? 'original' : 'animated') : (it.gif_ok ? 'needs ffmpeg' : 'no video');
   r.innerHTML = `
     <div class="media">
       <div class="thumb${it.vertical ? ' vertical' : ''}">
@@ -363,26 +532,27 @@ function renderResult() {
         ${it.duration ? `<span class="badge">${fmtDur(it.duration)}</span>` : ''}
       </div>
       <div class="meta">
-        <div class="chips"><span class="chip">${SITE[p.site] || 'Web'}</span>${it.gif_ok ? '<span class="chip gif">GIF-ready</span>' : ''}</div>
+        <div class="chips"><span class="chip">${SITE[p.site] || 'Web'}</span>${it.native_gif ? '<span class="chip gif">GIF</span>' : ''}</div>
         <p class="title">${esc(it.title)}</p>
         ${it.uploader ? `<div class="sub">${esc(it.uploader)}</div>` : ''}
       </div>
     </div>
     ${p.items.length > 1 ? `<div class="items">${p.items.map((x, i) =>
       `<button class="pill" data-item="${i}" aria-pressed="${i === S.item}">Video ${i + 1}${x.duration ? ' · ' + fmtDur(x.duration) : ''}</button>`).join('')}</div>` : ''}
-    <div class="seg" role="group" aria-label="Format">
-      <button data-mode="video" aria-pressed="${S.mode === 'video'}">Video<small>MP4</small></button>
-      <button data-mode="audio" aria-pressed="${S.mode === 'audio'}">Audio<small>M4A</small></button>
+    <div class="seg${isFile ? ' one' : ''}" role="group" aria-label="Format">
+      <button data-mode="video" aria-pressed="${S.mode === 'video'}" ${isFile ? 'hidden disabled' : ''}>Video<small>MP4</small></button>
+      <button data-mode="audio" aria-pressed="${S.mode === 'audio'}" ${isFile ? 'hidden disabled' : ''}>Audio<small>M4A</small></button>
       <button data-mode="gif" aria-pressed="${S.mode === 'gif'}" ${gifOk ? '' : 'disabled'}
-        title="${gifOk ? '' : (S.status.ffmpeg ? `Only for clips up to ${S.status.gif_max_seconds}s` : 'Needs ffmpeg')}">GIF<small>${gifOk ? 'animated' : '≤ ' + S.status.gif_max_seconds + 's only'}</small></button>
+        title="${gifTitle}">GIF<small>${gifSub}</small></button>
     </div>
     <div class="opts">${opts}</div>
-    <button class="btn primary go" id="goBtn">${ICON.save} Download ${S.mode === 'gif' ? 'GIF' : S.mode === 'audio' ? 'audio' : 'video'}</button>`;
+    <button class="btn primary go" id="goBtn"${canGo ? '' : ' disabled'}>${ICON.save} Download ${S.mode === 'gif' ? 'GIF' : S.mode === 'audio' ? 'audio' : 'video'}</button>`;
+  if (S.mode === 'gif' && !isFile) syncRangeUI({ formatInputs: false });
 }
 
 $('#result').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
-  if (b.dataset.mode) S.mode = b.dataset.mode;
+  if (b.dataset.mode) { S.mode = b.dataset.mode; S.autoGif = false; }
   else if (b.dataset.q) S.quality = b.dataset.q;
   else if (b.dataset.w) S.width = +b.dataset.w;
   else if (b.dataset.f) S.fps = +b.dataset.f;
@@ -392,18 +562,106 @@ $('#result').addEventListener('click', e => {
   renderResult();
 });
 
+function handleTimeInput(el) {
+  const it = current();
+  const dur = it.duration != null && it.duration > 0 ? it.duration : null;
+  const val = parseTime(el.value);
+  if (el.id === 'gifStart') {
+    if (Number.isNaN(val)) S.badStart = el.value;
+    else {
+      S.badStart = null;
+      S.start = val === null || val <= 0 ? null : (dur !== null && val > dur ? dur : val);
+    }
+  } else if (el.id === 'gifEnd') {
+    if (Number.isNaN(val)) S.badEnd = el.value;
+    else {
+      S.badEnd = null;
+      S.end = val === null || (dur !== null && val >= dur) ? null : val;
+    }
+  }
+}
+
+$('#result').addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'gifStart' || el.id === 'gifEnd') {
+    handleTimeInput(el);
+    syncRangeUI({ formatInputs: false });
+    return;
+  }
+  const it = current(), dur = it.duration;
+  if (!(dur > 0)) return;
+  const minGap = Math.min(dur / 2, dur < 5 ? 0.1 : 1);
+  if (el.id === 'gifStartRange') {
+    const ev = S.end !== null ? Math.min(dur, S.end) : dur;
+    const maxS = Math.max(0, ev - minGap);
+    let v = dur < 5 ? Math.round(parseFloat(el.value) * 10) / 10 : Math.round(parseFloat(el.value));
+    v = Math.max(0, Math.min(v, maxS));
+    S.start = v <= 0 ? null : v;
+    S.badStart = null;
+    syncRangeUI({ formatInputs: true });
+  } else if (el.id === 'gifEndRange') {
+    const sv = S.start ?? 0;
+    const minE = Math.min(dur, sv + minGap);
+    const raw = parseFloat(el.value);
+    let v;
+    if (raw >= dur - (dur < 5 ? 0.05 : 0.4)) v = null;
+    else {
+      v = dur < 5 ? Math.round(raw * 10) / 10 : Math.round(raw);
+      v = Math.max(minE, v);
+      if (v >= dur) v = null;
+    }
+    S.end = v;
+    S.badEnd = null;
+    syncRangeUI({ formatInputs: true });
+  }
+});
+
+$('#result').addEventListener('change', e => {
+  const el = e.target;
+  if (el.id !== 'gifStart' && el.id !== 'gifEnd') return;
+  handleTimeInput(el);
+  syncRangeUI({ formatInputs: true });
+});
+
+$('#result').addEventListener('focusout', e => {
+  const el = e.target;
+  if (el.id !== 'gifStart' && el.id !== 'gifEnd') return;
+  syncRangeUI({ formatInputs: true });
+});
+
+$('#result').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.target.id === 'gifStart' || e.target.id === 'gifEnd')) {
+    e.preventDefault();
+    e.target.blur();
+  }
+});
+
+$('#result').addEventListener('pointerdown', e => {
+  if (e.target.id === 'gifStartRange' || e.target.id === 'gifEndRange') {
+    const other = e.target.id === 'gifStartRange' ? $('#gifEndRange') : $('#gifStartRange');
+    if (other) other.style.zIndex = 2;
+    e.target.style.zIndex = 5;
+  }
+});
+
 async function startDownload() {
   const it = current();
+  const isGif = S.mode === 'gif' && it.gif_kind !== 'file';
+  if (isGif && !rangeInfo(it).valid) return;
   const go = $('#goBtn'); go.disabled = true;
   try {
     await api('/api/download', {
       url: S.probe.url, item: S.item, mode: S.mode, quality: S.quality, width: S.width, fps: S.fps,
+      start: isGif ? S.start : null, end: isGif ? S.end : null,
       cookies_browser: cookies(), title: it.title, thumbnail: it.thumbnail,
     });
     toast('Added to downloads');
     pollJobs();
   } catch (e) { toast(e.message); }
-  finally { go.disabled = false; }
+  finally {
+    if (S.probe && S.mode === 'gif' && current().gif_kind !== 'file') go.disabled = !rangeInfo().valid;
+    else go.disabled = false;
+  }
 }
 
 // ---------- jobs ----------
@@ -414,14 +672,20 @@ async function pollJobs() {
   pollTimer = setTimeout(pollJobs, S.jobs.some(j => ACTIVE.has(j.status)) ? 700 : 5000);
 }
 
+function fmtJobRange(j) {
+  if (j.mode !== 'gif' || (j.start == null && j.end == null)) return '';
+  return ` ${fmtDur(j.start ?? 0)}–${j.end != null ? fmtDur(j.end) : 'end'}`;
+}
+
 function jobStatus(j) {
   if (j.status === 'error') return `<div class="jstat err">${esc(j.error || 'Something went wrong')}</div>`;
   if (j.status === 'done') {
     const ext = (j.files[0] || '').split('.').pop().toUpperCase();
     const where = S.status.platform === 'android' && j.location ? ' to ' + j.location : '';
-    return `<div class="jstat ok" title="${esc(j.files[0])}">Saved${esc(where)} · ${esc(ext)}${j.size ? ' · ' + fmtSize(j.size) : ''}</div>`;
+    const range = fmtJobRange(j);
+    return `<div class="jstat ok" title="${esc(j.files[0])}">Saved${esc(where)} · ${esc(ext)}${esc(range)}${j.size ? ' · ' + fmtSize(j.size) : ''}</div>`;
   }
-  const kind = j.mode === 'gif' ? 'GIF' : j.mode === 'audio' ? 'Audio' : 'Video' + (j.quality !== 'best' ? ' ' + j.quality + 'p' : '');
+  const kind = j.mode === 'gif' ? 'GIF' + fmtJobRange(j) : j.mode === 'audio' ? 'Audio' : 'Video' + (j.quality !== 'best' ? ' ' + j.quality + 'p' : '');
   const bits = [kind, STATUS[j.status]];
   if (j.status === 'downloading' || j.status === 'converting') bits.push(Math.floor(j.progress) + '%');
   if (j.speed) bits.push(fmtSpeed(j.speed));
