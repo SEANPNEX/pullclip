@@ -10,7 +10,20 @@ env:
   PYTHON_VERSION: '3.12'
 
 jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+
   ffmpeg-windows:
+    needs: test
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +35,7 @@ jobs:
           path: src/pullclip/bin/ffmpeg.exe
 
   macos:
+    needs: test
     strategy:
       fail-fast: false
       matrix:
@@ -66,6 +80,7 @@ jobs:
             dist/*.zip
 
   android:
+    needs: test
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -86,7 +101,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [macos, windows, android]
+    needs: [test, macos, windows, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

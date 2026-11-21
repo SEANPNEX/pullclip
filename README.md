@@ -1,23 +1,30 @@
 # Pullclip
 
+[![CI](https://github.com/SEANPNEX/pullclip/actions/workflows/ci.yml/badge.svg)](https://github.com/SEANPNEX/pullclip/actions/workflows/ci.yml)
+[![Build apps](https://github.com/SEANPNEX/pullclip/actions/workflows/build.yml/badge.svg)](https://github.com/SEANPNEX/pullclip/actions/workflows/build.yml)
+
 A small video downloader for **YouTube** (including **Shorts**), **X / Twitter** and **Bilibili**.
-Save as MP4, M4A audio, or — for clips up to 20 seconds — an animated **GIF**.
+Save as MP4, M4A audio, or an animated **GIF** (any clip range, plus X GIF posts and direct `.gif` links).
 
 Native apps for **macOS**, **Windows** and **Android**. Everything runs on your device: the app embeds
 [yt-dlp](https://github.com/yt-dlp/yt-dlp) and a minimal ffmpeg, and shows its UI in the system WebView.
 
+## Download
+
+Grab the latest installers from [GitHub Releases](https://github.com/SEANPNEX/pullclip/releases/latest):
+
 | Platform | Package | Size |
 | --- | --- | --- |
-| macOS 12+ (Apple Silicon or Intel) | `.dmg` with `Pullclip.app` | 22 MB |
-| Windows 10/11 (x64) | `.msi` installer or portable `.zip` | 20 MB / 24 MB |
-| Android 10+ (arm64) | `.apk` | 33 MB |
+| macOS 12+ (Apple Silicon / Intel) | `Pullclip-*-macOS-arm64.dmg` / `Pullclip-*-macOS-x86_64.dmg` | 22 MB |
+| Windows 10/11 (x64) | `Pullclip-*.msi` installer or `Pullclip-*.zip` portable | 20 MB / 24 MB |
+| Android 10+ (arm64) | `Pullclip-*.debug.apk` | 33 MB |
 
 ## Using it
 
 1. Paste a link (Paste button, or paste into the box — it fetches automatically).
    On Android you can also **Share → Pullclip** from the YouTube, X or Bilibili app.
-2. Pick **Video** (Best / 1080p / 720p / 480p, MP4), **Audio** (M4A) or **GIF** (width + fps).
-   GIF is only offered for clips up to 20 seconds.
+2. Pick **Video** (Best / 1080p / 720p / 480p, MP4), **Audio** (M4A) or **GIF** (optional start/end clip range,
+   width + fps — or save X GIF posts and direct `.gif` links natively).
 3. Download. Open the file or show it in its folder when done.
 
 Where files go: `~/Downloads/Pullclip` on macOS/Windows; on Android, **Movies/Pullclip** (video),
@@ -55,7 +62,7 @@ Each script creates a private `.buildenv` with Briefcase on first run. Needs Pyt
 | macOS | a Mac (builds for its own CPU) | `scripts/build_macos.sh` | `dist/Pullclip-1.0.0.dmg` |
 | Windows | Windows (ffmpeg via WSL) | `scripts\build_windows.ps1` | `dist\Pullclip-1.0.0.msi` |
 | Android | macOS or Linux | `scripts/build_android.sh` | `dist/Pullclip-1.0.0.debug.apk` |
-| All | GitHub Actions | push a `v*` tag or run **Build apps** | Release with all files |
+| All | GitHub Actions | push a `v*` tag or run **Build apps** | Tests, builds all platforms, and publishes a GitHub Release on `v*` tags |
 
 **ffmpeg.** `scripts/build_ffmpeg.sh <macos|linux|windows|android>` compiles ffmpeg from source with only
 what Pullclip uses (H.264/HEVC/VP9/AAC/Opus decoding, GIF + AAC encoding, MP4/WebM, palette filters).
@@ -103,7 +110,7 @@ Tests: `python -m unittest discover -s tests`
 | `src/pullclip/host.py` | Per-platform bits: open/reveal files, clipboard, Android MediaStore + share intent |
 | `src/pullclip/updater.py` | Daily yt-dlp update check for packaged apps (hash-verified wheels from PyPI) |
 | `src/pullclip/web/index.html` | The whole UI — one file |
-| `scripts/` | Build scripts; `.github/workflows/build.yml` runs them in CI |
+| `scripts/` | Build scripts; `.github/workflows/ci.yml` runs tests on push/PR and `build.yml` builds & releases on `v*` tags |
 
 ## Notes
 
