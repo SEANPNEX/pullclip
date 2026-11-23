@@ -2,9 +2,10 @@
 
 [![CI](https://github.com/SEANPNEX/pullclip/actions/workflows/ci.yml/badge.svg)](https://github.com/SEANPNEX/pullclip/actions/workflows/ci.yml)
 [![Build apps](https://github.com/SEANPNEX/pullclip/actions/workflows/build.yml/badge.svg)](https://github.com/SEANPNEX/pullclip/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A small video downloader for **YouTube** (including **Shorts**), **X / Twitter** and **Bilibili**.
-Save as MP4, M4A audio, or an animated **GIF** (any clip range, plus X GIF posts and direct `.gif` links).
+A small video downloader for **YouTube** (including **Shorts**), **X / Twitter**, **Bilibili** and **Telegram**.
+Save as MP4, M4A audio, or an animated **GIF** (any clip range, plus X/Telegram GIF posts and direct `.gif` links).
 
 Native apps for **macOS**, **Windows** and **Android**. Everything runs on your device: the app embeds
 [yt-dlp](https://github.com/yt-dlp/yt-dlp) and a minimal ffmpeg, and shows its UI in the system WebView.
@@ -22,9 +23,9 @@ Grab the latest installers from [GitHub Releases](https://github.com/SEANPNEX/pu
 ## Using it
 
 1. Paste a link (Paste button, or paste into the box — it fetches automatically).
-   On Android you can also **Share → Pullclip** from the YouTube, X or Bilibili app.
+   On Android you can also **Share → Pullclip** from the YouTube, X, Bilibili or Telegram app.
 2. Pick **Video** (Best / 1080p / 720p / 480p, MP4), **Audio** (M4A) or **GIF** (optional start/end clip range,
-   width + fps — or save X GIF posts and direct `.gif` links natively).
+   width + fps — or save X/Telegram GIF posts and direct `.gif` links).
 3. Download. Open the file or show it in its folder when done.
 
 Where files go: `~/Downloads/Pullclip` on macOS/Windows; on Android, **Movies/Pullclip** (video),
@@ -38,6 +39,11 @@ For multi-part videos (分P), copy the link of the part you want (it ends in `?p
 `?p=` downloads part 1. Without signing in, Bilibili serves 480p–1080p depending on the video; use
 browser cookies (desktop) for higher qualities or member-only videos. Paid or region-locked anime and
 courses (番剧/课堂) won't download.
+
+**Telegram:** Public channel and group post links (`t.me/…`, `t.me/s/…`, `telegram.me/…`, `telegram.dog/…`)
+are supported for videos, GIFs/animations, round video notes, voice messages, and multi-video albums.
+Private channels/chats (`t.me/c/…`), invite links, and videos larger than ~20 MB (Telegram's web embed limit)
+aren't available via post links.
 
 The apps keep yt-dlp up to date themselves (checked daily, applied on next launch), since YouTube
 and X change often.
@@ -59,9 +65,9 @@ Each script creates a private `.buildenv` with Briefcase on first run. Needs Pyt
 
 | Target | Run on | Command | Output |
 | --- | --- | --- | --- |
-| macOS | a Mac (builds for its own CPU) | `scripts/build_macos.sh` | `dist/Pullclip-1.0.0.dmg` |
-| Windows | Windows (ffmpeg via WSL) | `scripts\build_windows.ps1` | `dist\Pullclip-1.0.0.msi` |
-| Android | macOS or Linux | `scripts/build_android.sh` | `dist/Pullclip-1.0.0.debug.apk` |
+| macOS | a Mac (builds for its own CPU) | `scripts/build_macos.sh` | `dist/Pullclip-1.1.0.dmg` |
+| Windows | Windows (ffmpeg via WSL) | `scripts\build_windows.ps1` | `dist\Pullclip-1.1.0.msi` |
+| Android | macOS or Linux | `scripts/build_android.sh` | `dist/Pullclip-1.1.0.debug.apk` |
 | All | GitHub Actions | push a `v*` tag or run **Build apps** | Tests, builds all platforms, and publishes a GitHub Release on `v*` tags |
 
 **ffmpeg.** `scripts/build_ffmpeg.sh <macos|linux|windows|android>` compiles ffmpeg from source with only
@@ -112,11 +118,16 @@ Tests: `python -m unittest discover -s tests`
 | `src/pullclip/web/index.html` | The whole UI — one file |
 | `scripts/` | Build scripts; `.github/workflows/ci.yml` runs tests on push/PR and `build.yml` builds & releases on `v*` tags |
 
+## License
+
+Pullclip's own source code is released under the [MIT License](LICENSE).
+
+Packaged builds bundle third-party open-source components — see [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)
+for full license texts (including FFmpeg under LGPL-2.1+, built without GPL components). The exact FFmpeg
+source archive used for each release is attached to the corresponding [GitHub Release](https://github.com/SEANPNEX/pullclip/releases).
+
 ## Notes
 
 - The local server only listens on `127.0.0.1` and requires a random per-launch token, so other apps
   and websites can't use it. `--lan` (source mode only) opens it to your network — use trusted networks.
-- Licenses: yt-dlp is public domain (Unlicense), Toga/Briefcase are BSD, and the bundled ffmpeg is
-  built without GPL components, so it's LGPL-2.1 — if you redistribute builds, include FFmpeg's license
-  and point to its source (ffmpeg.org/releases). `pyproject.toml` declares MIT for Pullclip itself; change it if you prefer.
 - Download only content you have the right to save, and respect the platforms' terms.

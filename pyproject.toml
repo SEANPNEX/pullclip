@@ -4,16 +4,16 @@
 [tool.briefcase]
 project_name = "Pullclip"
 bundle = "app.pullclip"
-version = "1.0.0"
+version = "1.1.0"
 url = "https://github.com/SEANPNEX/pullclip"
 license = "MIT"  # ffmpeg is built without GPL parts (LGPL); yt-dlp is Unlicense
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES.txt"]
 author = "Pullclip"
 author_email = "noreply@example.com"
 
 [tool.briefcase.app.pullclip]
 formal_name = "Pullclip"
-description = "Download videos from YouTube, Shorts, X and Bilibili — as MP4, M4A or GIF."
+description = "Download videos from YouTube, Shorts, X, Bilibili and Telegram — as MP4, M4A or GIF."
 long_description = "A small local downloader with a simple UI. Everything runs on your device."
 icon = "icons/pullclip"
 sources = ["src/pullclip"]

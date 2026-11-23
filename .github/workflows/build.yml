@@ -33,6 +33,11 @@ jobs:
         with:
           name: ffmpeg-windows
           path: src/pullclip/bin/ffmpeg.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pullclip-ffmpeg-source
+          path: build/ffmpeg/ffmpeg-*.tar.*
+          if-no-files-found: error
 
   macos:
     needs: test
@@ -106,11 +111,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           pattern: pullclip-*
           merge-multiple: true
+      - run: cp THIRD_PARTY_LICENSES.txt artifacts/
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" artifacts/* --repo "$GITHUB_REPOSITORY" --title "Pullclip $GITHUB_REF_NAME" --generate-notes
