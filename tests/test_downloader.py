@@ -34,6 +34,10 @@ class Helpers(unittest.TestCase):
         self.assertEqual(classify_site('https://www.bilibili.com/video/BV1xx411c7mD'), 'bilibili')
         self.assertEqual(classify_site('https://m.bilibili.com/video/BV1xx411c7mD'), 'bilibili')
         self.assertEqual(classify_site('https://b23.tv/AbC123x'), 'bilibili')
+        self.assertEqual(classify_site('https://t.me/durov/551'), 'telegram')
+        self.assertEqual(classify_site('https://t.me/s/durov/551'), 'telegram')
+        self.assertEqual(classify_site('https://telegram.me/europa_press/613'), 'telegram')
+        self.assertEqual(classify_site('https://telegram.dog/europa_press/613'), 'telegram')
         self.assertEqual(classify_site('https://vimeo.com/1'), 'other')
 
     def test_gif_eligible_allows_long_durations(self):
@@ -100,6 +104,7 @@ class Helpers(unittest.TestCase):
         self.assertTrue(long_vid['gif_ok'])
         self.assertFalse(long_vid['native_gif'])
         self.assertIsNone(long_vid['gif_kind'])
+        self.assertFalse(long_vid['audio_only'])
 
         # Audio-only cannot make a GIF
         audio_only = summarize_info({
@@ -109,6 +114,7 @@ class Helpers(unittest.TestCase):
         self.assertFalse(audio_only['gif_ok'])
         self.assertFalse(audio_only['native_gif'])
         self.assertIsNone(audio_only['gif_kind'])
+        self.assertTrue(audio_only['audio_only'])
 
         # X animated_gif post (tweet_video URL, duration None, no audio formats)
         x_gif = summarize_info({
@@ -300,6 +306,7 @@ class EngineTests(unittest.TestCase):
                     'gif_ok': True,
                     'native_gif': True,
                     'gif_kind': 'file',
+                    'audio_only': False,
                 }])
 
                 p2 = e.probe(f'{base}/by-header')

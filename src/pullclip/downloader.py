@@ -17,6 +17,8 @@ from urllib.parse import unquote, urlparse
 import yt_dlp
 from yt_dlp.utils import DownloadCancelled
 
+from .telegram import fetch_telegram_post, is_telegram_host, parse_telegram_url
+
 GIF_WARN_SECONDS = 30
 GIF_WIDTHS = (320, 480, 640)
 GIF_FPS = (10, 15, 20)
@@ -31,6 +33,8 @@ _NON_VIDEO_EXTS = _AUDIO_ONLY_EXTS | frozenset({'mhtml', 'jpg', 'jpeg', 'png', '
 _INVALID_FILENAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _HTTP_UA = ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
             'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+_ITEM_FIELDS = ('title', 'uploader', 'duration', 'thumbnail', 'heights',
+                'vertical', 'gif_ok', 'native_gif', 'gif_kind', 'audio_only')
 
 
 # ---------- environment ----------
@@ -92,6 +96,8 @@ def classify_site(url):
         return 'x'
     if host in ('bilibili.com', 'b23.tv', 'bilibili.tv', 'space.bilibili.com') or host.endswith('.bilibili.com'):
         return 'bilibili'
+    if is_telegram_host(host):
+        return 'telegram'
     return 'other'
 
 
@@ -189,6 +195,7 @@ def summarize_info(info, site=None):
         'gif_ok': gif_ok,
         'native_gif': native_gif,
         'gif_kind': gif_kind,
+        'audio_only': bool(not has_video and has_audio),
     }
 
 
@@ -299,6 +306,13 @@ class Engine:
         if not url:
             raise ValueError('That doesn\'t look like a link.')
         site = classify_site(url)
+        if site == 'telegram':
+            parsed, items = fetch_telegram_post(url, ssl_context=_ssl_context(), user_agent=_HTTP_UA)
+            return {
+                'url': parsed['canonical_url'],
+                'site': 'telegram',
+                'items': [{k: it[k] for k in _ITEM_FIELDS} for it in items],
+            }
         cd = final_url = None
         is_gif_file = is_direct_gif_url(url)
         if not is_gif_file and site == 'other':
@@ -318,6 +332,7 @@ class Engine:
                     'gif_ok': True,
                     'native_gif': True,
                     'gif_kind': 'file',
+                    'audio_only': False,
                 }],
             }
         with yt_dlp.YoutubeDL(self._base_opts(cookies_browser)) as ydl:
@@ -336,6 +351,8 @@ class Engine:
         quality = str(params.get('quality', 'best'))
         if not url:
             raise ValueError('Missing link.')
+        if classify_site(url) == 'telegram':
+            parse_telegram_url(url)
         if mode not in MODES:
             raise ValueError('Unknown mode.')
         if quality not in QUALITIES:
@@ -399,6 +416,10 @@ class Engine:
             try:
                 if job.is_direct_gif:
                     self._download_direct_gif(job)
+                elif classify_site(job.url) == 'telegram':
+                    self._download_telegram(job)
+                    if job.mode == 'gif':
+                        self._to_gif(job)
                 else:
                     self._download(job)
                     if job.mode == 'gif':
@@ -416,20 +437,15 @@ class Engine:
             finally:
                 shutil.rmtree(self.out_dir / f'.partial-{job.id}', ignore_errors=True)
 
-    def _download_direct_gif(self, job):
-        job.status, job.progress = 'starting', 0.0
-        part_dir = self.out_dir / f'.partial-{job.id}'
-        part_dir.mkdir(parents=True, exist_ok=True)
-        part_file = part_dir / 'download.gif'
-        req = urllib.request.Request(job.url, headers={'User-Agent': _HTTP_UA})
+    def _stream_to_file(self, url, dest_path, job, reject_text=False):
+        req = urllib.request.Request(url, headers={'User-Agent': _HTTP_UA})
         with urllib.request.urlopen(req, timeout=20, context=_ssl_context()) as resp:
             if job.cancel.is_set():
                 raise DownloadCancelled()
-            ctype = (resp.headers.get_content_type() or '').lower()
-            if ctype.startswith('text/'):
-                raise RuntimeError(f'Expected GIF file, got {ctype}.')
-            cd = resp.headers.get('Content-Disposition')
-            final_url = resp.geturl()
+            if reject_text:
+                ctype = (resp.headers.get_content_type() or '').lower()
+                if ctype.startswith('text/'):
+                    raise RuntimeError(f'Expected GIF file, got {ctype}.')
             try:
                 total = int(resp.headers.get('Content-Length') or 0) or None
             except ValueError:
@@ -437,7 +453,7 @@ class Engine:
             job.status = 'downloading'
             downloaded = 0
             t0 = time.monotonic()
-            with open(part_file, 'wb') as out:
+            with open(dest_path, 'wb') as out:
                 while True:
                     if job.cancel.is_set():
                         raise DownloadCancelled()
@@ -455,6 +471,15 @@ class Engine:
                         if total and speed > 0:
                             job.eta = max(0, int((total - downloaded) / speed))
             job.speed = job.eta = None
+            return resp.headers, resp.geturl()
+
+    def _download_direct_gif(self, job):
+        job.status, job.progress = 'starting', 0.0
+        part_dir = self.out_dir / f'.partial-{job.id}'
+        part_dir.mkdir(parents=True, exist_ok=True)
+        part_file = part_dir / 'download.gif'
+        headers, final_url = self._stream_to_file(job.url, part_file, job, reject_text=True)
+        cd = headers.get('Content-Disposition')
         if job.cancel.is_set():
             raise DownloadCancelled()
         if not part_file.is_file() or part_file.stat().st_size == 0:
@@ -464,13 +489,89 @@ class Engine:
             raw_name = unquote(Path(urlparse(job.url).path).name)
         if not raw_name or raw_name.lower() == '.gif':
             raw_name = job.title if not job.title.startswith(('http://', 'https://')) else ''
-        filename = _sanitize_gif_filename(raw_name)
+        filename = _sanitize_filename(raw_name, '.gif', default='animation')
         if job.title == job.url:
             job.title = Path(filename).stem
         with self._lock:
             dest = _unique_path(self.out_dir, filename)
             shutil.move(str(part_file), str(dest))
         job.files = [dest.name]
+
+    def _download_telegram(self, job):
+        job.status, job.progress = 'starting', 0.0
+        parsed, items = fetch_telegram_post(job.url, ssl_context=_ssl_context(), user_agent=_HTTP_UA)
+        item = items[job.item] if 0 <= job.item < len(items) else items[0]
+        if item['audio_only'] and job.mode in ('video', 'gif'):
+            raise ValueError('This Telegram post is a voice message — choose Audio mode.')
+        if job.mode == 'audio' and not item['audio_only'] and not self.ffmpeg:
+            raise ValueError('Audio extraction from Telegram videos needs ffmpeg installed.')
+
+        job.title = item['title'] or job.title
+        job.duration = item['duration']
+        if job.mode == 'gif':
+            job.start, job.end = clamp_range(job.start, job.end, job.duration)
+
+        part_dir = self.out_dir / f'.partial-{job.id}'
+        part_dir.mkdir(parents=True, exist_ok=True)
+        part_file = part_dir / f"media.{item['ext']}"
+        self._stream_to_file(item['media_url'], part_file, job)
+        if job.cancel.is_set():
+            raise DownloadCancelled()
+        if not part_file.is_file() or part_file.stat().st_size == 0:
+            raise RuntimeError('Downloaded file is empty.')
+
+        tag = f"[tg-{parsed['channel']}-{item['id']}]"
+        raw_title = _INVALID_FILENAME_RE.sub('_', (item['title'] or '').strip()).strip(' .')
+        if len(raw_title) > 80:
+            raw_title = raw_title[:80].rstrip(' .')
+        stem = f'{raw_title} {tag}' if raw_title else tag
+
+        if job.mode == 'audio':
+            if self.ffmpeg:
+                job.status, job.progress = 'processing', 0.0
+                audio_out = part_dir / 'audio.m4a'
+                cmd = [
+                    self.ffmpeg, '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
+                    '-i', str(part_file), '-vn', '-c:a', 'aac', '-b:a', '160k',
+                    '-progress', 'pipe:1', str(audio_out),
+                ]
+                with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+                    for line in proc.stdout:
+                        if job.cancel.is_set():
+                            proc.kill()
+                            break
+                        if line.startswith('out_time_us=') and job.duration:
+                            try:
+                                job.progress = min(99, int(line.split('=')[1]) / 1e6 / job.duration * 100)
+                            except ValueError:
+                                pass
+                    err = proc.stderr.read()
+                part_file.unlink(missing_ok=True)
+                if job.cancel.is_set():
+                    audio_out.unlink(missing_ok=True)
+                    raise DownloadCancelled()
+                if proc.returncode != 0 or not audio_out.is_file():
+                    low = err.lower()
+                    if 'does not contain any stream' in low or 'matches no streams' in low:
+                        raise RuntimeError('This Telegram clip has no audio track.')
+                    raise RuntimeError('Audio extraction failed: ' + (err.strip().splitlines() or ['unknown error'])[-1])
+                final_part, ext = audio_out, '.m4a'
+            else:
+                final_part, ext = part_file, f".{item['ext']}"
+        else:
+            final_part, ext = part_file, f".{item['ext']}"
+
+        filename = _sanitize_filename(stem, ext, default=tag, max_len=160)
+        if job.mode == 'gif':
+            src_part = part_dir / filename
+            if final_part != src_part:
+                shutil.move(str(final_part), str(src_part))
+            job.files = [f'.partial-{job.id}/{filename}']
+        else:
+            with self._lock:
+                dest = _unique_path(self.out_dir, filename)
+                shutil.move(str(final_part), str(dest))
+            job.files = [dest.name]
 
     def _download(self, job):
         # Extract again rather than reusing the probe: YouTube media URLs are tied to the
@@ -648,16 +749,22 @@ def _gif_title_from_url(url, cd=None, final_url=None):
     return urlparse(url).netloc or 'GIF'
 
 
-def _sanitize_gif_filename(name):
+def _sanitize_filename(name, ext='.gif', default='animation', max_len=120):
+    ext = ext if ext.startswith('.') else f'.{ext}'
     name = _INVALID_FILENAME_RE.sub('_', (name or '').strip()).strip(' .')
     name = Path(name).name if name else ''
-    stem = name[:-4] if name.lower().endswith('.gif') else Path(name).stem if name else ''
+    if name.lower().endswith(ext.lower()):
+        stem = name[:-len(ext)]
+    elif ext.lower() == '.gif':
+        stem = Path(name).stem if name else ''
+    else:
+        stem = name
     stem = stem.strip(' .')
     if not stem or stem in ('.', '..'):
-        stem = 'animation'
-    if len(stem) > 120:
-        stem = stem[:120].rstrip(' .')
-    return f'{stem}.gif'
+        stem = default
+    if len(stem) > max_len:
+        stem = stem[:max_len].rstrip(' .')
+    return f'{stem}{ext}'
 
 
 def _unique_path(folder, filename):

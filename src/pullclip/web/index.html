@@ -256,13 +256,13 @@
   <div class="card warn" id="warn"></div>
 
   <form class="card search" id="form" autocomplete="off">
-    <input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Paste a YouTube, X or Bilibili link" aria-label="Video link">
+    <input id="url" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Paste a YouTube, X, Bilibili or Telegram link" aria-label="Video link">
     <button type="button" class="btn paste" id="pasteBtn" aria-label="Paste from clipboard">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg><span>Paste</span>
     </button>
     <button class="btn primary" id="fetchBtn">Fetch</button>
   </form>
-  <p class="hint" id="hint">Works with YouTube (incl. Shorts), X / Twitter and Bilibili (incl. b23.tv) links.</p>
+  <p class="hint" id="hint">Works with YouTube (incl. Shorts), X / Twitter, Bilibili and public Telegram post links.</p>
 
   <section class="card result" id="result" aria-live="polite"></section>
 
@@ -281,13 +281,13 @@ const ICON = {
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   retry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4"/></svg>',
 };
-const SITE = { youtube: 'YouTube', x: 'X', bilibili: 'Bilibili', other: 'Web' };
+const SITE = { youtube: 'YouTube', x: 'X', bilibili: 'Bilibili', telegram: 'Telegram', other: 'Web' };
 const STATUS = { queued: 'Waiting…', starting: 'Preparing…', downloading: 'Downloading', processing: 'Finishing up…', converting: 'Making GIF', done: 'Done', error: 'Failed', cancelled: 'Cancelled' };
 const ACTIVE = new Set(['queued', 'starting', 'downloading', 'processing', 'converting']);
 
 const S = {
   status: {}, probe: null, item: 0, mode: 'video', quality: 'best', width: 480, fps: 15,
-  start: null, end: null, badStart: null, badEnd: null, autoGif: false, jobs: [], busy: false,
+  start: null, end: null, badStart: null, badEnd: null, autoGif: false, autoAudio: false, jobs: [], busy: false,
 };
 
 async function api(path, body) {
@@ -379,19 +379,28 @@ function pickDefaults() {
   const it = current(), gifOk = isGifOk(it);
   S.start = null; S.end = null; S.badStart = null; S.badEnd = null;
   const prevMode = S.mode;
-  if (it.native_gif && gifOk) {
-    S.mode = 'gif';
-    S.autoGif = prevMode !== 'gif' || S.autoGif;
-  } else if (S.mode === 'gif' && (!gifOk || S.autoGif)) {
-    S.mode = 'video';
+  if (it.audio_only) {
+    S.mode = 'audio';
+    S.autoAudio = prevMode !== 'audio' || S.autoAudio;
     S.autoGif = false;
   } else {
-    S.autoGif = false;
+    if (S.mode === 'audio' && S.autoAudio) S.mode = 'video';
+    S.autoAudio = false;
+    if (it.native_gif && gifOk) {
+      S.mode = 'gif';
+      S.autoGif = prevMode !== 'gif' || S.autoGif;
+    } else if (S.mode === 'gif' && (!gifOk || S.autoGif)) {
+      S.mode = 'video';
+      S.autoGif = false;
+    } else {
+      S.autoGif = false;
+    }
   }
   const q = qualities(it);
   if (!q.includes(S.quality)) S.quality = 'best';
 }
 function qualities(it) {
+  if (S.probe && S.probe.site === 'telegram') return ['best'];
   const q = ['best'];
   for (const h of [1080, 720, 480]) if (it.heights.some(x => x >= h) && it.heights[0] !== h) q.push(String(h));
   // If the best available *is* 1080/720/480 there's no point offering it separately.
@@ -493,7 +502,9 @@ function renderResult() {
       `<button class="pill" data-q="${q}" aria-pressed="${S.quality === q}">${label(q)}</button>`).join('')}</div></div>
       <div class="note">MP4${S.status.ffmpeg ? '' : ' · limited to single-file formats without ffmpeg'}</div>`;
   } else if (S.mode === 'audio') {
-    opts = `<div class="note">M4A (AAC) · original quality, plays on any device</div>`;
+    opts = it.audio_only && !S.status.ffmpeg
+      ? `<div class="note">OGG · original voice audio</div>`
+      : `<div class="note">M4A (AAC) · original quality, plays on any device</div>`;
   } else if (isFile) {
     opts = `<div class="note">Original GIF file · saved as-is</div>`;
   } else {
@@ -538,10 +549,10 @@ function renderResult() {
       </div>
     </div>
     ${p.items.length > 1 ? `<div class="items">${p.items.map((x, i) =>
-      `<button class="pill" data-item="${i}" aria-pressed="${i === S.item}">Video ${i + 1}${x.duration ? ' · ' + fmtDur(x.duration) : ''}</button>`).join('')}</div>` : ''}
+      `<button class="pill" data-item="${i}" aria-pressed="${i === S.item}">${x.audio_only ? 'Audio' : x.native_gif ? 'GIF' : 'Video'} ${i + 1}${x.duration ? ' · ' + fmtDur(x.duration) : ''}</button>`).join('')}</div>` : ''}
     <div class="seg${isFile ? ' one' : ''}" role="group" aria-label="Format">
-      <button data-mode="video" aria-pressed="${S.mode === 'video'}" ${isFile ? 'hidden disabled' : ''}>Video<small>MP4</small></button>
-      <button data-mode="audio" aria-pressed="${S.mode === 'audio'}" ${isFile ? 'hidden disabled' : ''}>Audio<small>M4A</small></button>
+      <button data-mode="video" aria-pressed="${S.mode === 'video'}" ${isFile ? 'hidden ' : ''}${isFile || it.audio_only ? 'disabled' : ''}${it.audio_only ? ' title="Audio only"' : ''}>Video<small>${it.audio_only ? 'no video' : 'MP4'}</small></button>
+      <button data-mode="audio" aria-pressed="${S.mode === 'audio'}" ${isFile ? 'hidden disabled' : ''}>Audio<small>${it.audio_only && !S.status.ffmpeg ? 'OGG' : 'M4A'}</small></button>
       <button data-mode="gif" aria-pressed="${S.mode === 'gif'}" ${gifOk ? '' : 'disabled'}
         title="${gifTitle}">GIF<small>${gifSub}</small></button>
     </div>
@@ -552,7 +563,7 @@ function renderResult() {
 
 $('#result').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
-  if (b.dataset.mode) { S.mode = b.dataset.mode; S.autoGif = false; }
+  if (b.dataset.mode) { S.mode = b.dataset.mode; S.autoGif = false; S.autoAudio = false; }
   else if (b.dataset.q) S.quality = b.dataset.q;
   else if (b.dataset.w) S.width = +b.dataset.w;
   else if (b.dataset.f) S.fps = +b.dataset.f;
