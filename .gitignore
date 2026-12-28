@@ -10,3 +10,12 @@ src/pullclip/bin/
 vendor/
 .claude/
 .briefcase/
+
+# Native builds
+Pullclip/build/
+Pullclip/DerivedData/
+PullclipWindows/**/bin/
+PullclipWindows/**/obj/
+PullclipAndroid/.gradle/
+PullclipAndroid/**/build/
+PullclipAndroid/local.properties

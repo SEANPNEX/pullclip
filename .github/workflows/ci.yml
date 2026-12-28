@@ -4,17 +4,73 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 jobs:
-  test:
-    runs-on: ubuntu-24.04
+  apple-macos:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: Pullclip
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run macOS XCTest
+        run: |
+          xcodebuild test \
+            -project Pullclip.xcodeproj \
+            -scheme Pullclip \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Build macOS Release
+        run: |
+          xcodebuild build \
+            -project Pullclip.xcodeproj \
+            -scheme Pullclip \
+            -configuration Release \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: PullclipAndroid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests & Debug APK
+        run: sh ./gradlew testDebugUnitTest assembleDebug
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: PullclipWindows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restore & Test
+        run: dotnet test PullclipWindows.Tests/PullclipWindows.Tests.csproj -c Release
+      - name: Build WPF App
+        run: dotnet build PullclipWindows/PullclipWindows.csproj -c Release
+      - name: Startup Smoke Test
+        run: ./PullclipWindows/bin/Release/net8.0-windows10.0.19041.0/PullclipWindows.exe --startup-smoke-test
+
+  python-cli:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-          cache: 'pip'
-          cache-dependency-path: requirements.txt
-      - run: pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -v
+          python-version: "3.12"
+      - name: Install & Run pytest
+        run: |
+          pip install -e ".[dev]"
+          pytest -q
