@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(DownloadEngine.self) private var engine
+    @Environment(UpdateManager.self) private var updateManager
     private let l10n = LocalizationStore.shared
 
     @State private var urlInput = ""
@@ -83,6 +84,16 @@ struct ContentView: View {
         }
         .animation(.easeInOut(duration: 0.2), value: showSettings)
         .animation(.easeInOut(duration: 0.2), value: engine.toastMessage)
+        .sheet(isPresented: Binding(
+            get: { updateManager.isSheetPresented },
+            set: { updateManager.isSheetPresented = $0 }
+        )) {
+            UpdateSheet()
+                .environment(updateManager)
+        }
+        .task {
+            await updateManager.checkForUpdates(manual: false)
+        }
     }
 
     private var headerBar: some View {
@@ -98,6 +109,19 @@ struct ContentView: View {
             Text("Pullclip")
                 .font(.title3.weight(.semibold))
             Spacer()
+            if let release = updateManager.activeRelease, updateManager.hasAvailableUpdate {
+                Button {
+                    updateManager.presentManualCheck()
+                } label: {
+                    Label(
+                        l10n.t("Update \(release.tagName)", "更新 \(release.tagName)"),
+                        systemImage: "arrow.down.circle.fill"
+                    )
+                    .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+            }
             Button {
                 showSettings.toggle()
             } label: {

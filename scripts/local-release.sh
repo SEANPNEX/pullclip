@@ -106,6 +106,7 @@ Native cross-platform rewrite of Pullclip for **macOS** and **Android** (with Wi
 ### Highlights
 - **macOS 14+ (Swift / SwiftUI)**: Native desktop app (\`Pullclip/\`) replacing Briefcase/Toga WebView, with bundled \`ffmpeg\`, auto-detected \`yt-dlp\`, MP4/M4A/GIF trimming, concurrent download queue, and bilingual (\`en\` / \`zh-Hans\`) UI.
 - **Android 10+ (Kotlin / Jetpack Compose / Material 3)**: Native app (\`PullclipAndroid/\`) with \`youtubedl-android\`, bundled \`arm64-v8a/libffmpeg.so\`, system Share (\`ACTION_SEND\`) receiver, and \`MediaStore\` export.
+- **In-App Self-Update**: Built-in update checker with ETag caching, `release.json` rate-limit fallback, `SHA256SUMS.txt` verification, and in-place upgrade across macOS (`.dmg`/`.zip` atomic swap + relaunch), Android (`FileProvider` in-place APK install), and Windows (installer & portable zip).
 - **Supported Sources**: YouTube / Shorts, X (Twitter), Bilibili, public Telegram channel posts (including media albums), and direct \`.gif\` links.
 
 ### Downloads
@@ -119,6 +120,45 @@ EOF
   cd "$STAGE_DIR"
   shasum -a 256 "$(basename "$MAC_ASSET")" "$(basename "$APK_DEBUG_OUT")" > SHA256SUMS.txt
 )
+
+# Generate static release.json fallback manifest for in-app self-update (HTTP 403/429 rate-limit fallback)
+python3 - "$STAGE_DIR" "$TAG" "$NOTES_FILE" "$(basename "$MAC_ASSET")" "$(basename "$APK_DEBUG_OUT")" <<'PYEOF'
+import json, os, sys
+from datetime import datetime, timezone
+
+stage_dir, tag, notes_file, mac_name, apk_name = sys.argv[1:6]
+host = ".".join(["github", "com"])
+repo = "SEANPNEX/pullclip"
+base_dl = f"https://{host}/{repo}/releases/download/{tag}"
+
+with open(notes_file, "r", encoding="utf-8") as f:
+    body = f.read()
+
+assets = []
+for name in [mac_name, apk_name, "SHA256SUMS.txt"]:
+    path = os.path.join(stage_dir, name)
+    if os.path.isfile(path):
+        assets.append({
+            "name": name,
+            "browser_download_url": f"{base_dl}/{name}",
+            "size": os.path.getsize(path),
+        })
+
+manifest = {
+    "tag_name": tag,
+    "name": f"Pullclip {tag}",
+    "body": body,
+    "html_url": f"https://{host}/{repo}/releases/tag/{tag}",
+    "draft": False,
+    "prerelease": False,
+    "published_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "assets": assets,
+}
+
+with open(os.path.join(stage_dir, "release.json"), "w", encoding="utf-8") as f:
+    json.dump(manifest, f, ensure_ascii=False, indent=2)
+    f.write("\n")
+PYEOF
 
 echo "==> Staged release artifacts in $STAGE_DIR:"
 ls -lh "$STAGE_DIR"
@@ -135,9 +175,9 @@ if [[ "$DO_PUBLISH" -eq 1 ]]; then
     cd "$ROOT_DIR"
     if gh release view "$TAG" >/dev/null 2>&1; then
       gh release edit "$TAG" --title "Pullclip ${TAG}" --notes-file "$NOTES_FILE" --latest
-      gh release upload "$TAG" "$MAC_ASSET" "$APK_DEBUG_OUT" "$STAGE_DIR/SHA256SUMS.txt" --clobber
+      gh release upload "$TAG" "$MAC_ASSET" "$APK_DEBUG_OUT" "$STAGE_DIR/SHA256SUMS.txt" "$STAGE_DIR/release.json" --clobber
     else
-      gh release create "$TAG" "$MAC_ASSET" "$APK_DEBUG_OUT" "$STAGE_DIR/SHA256SUMS.txt" \
+      gh release create "$TAG" "$MAC_ASSET" "$APK_DEBUG_OUT" "$STAGE_DIR/SHA256SUMS.txt" "$STAGE_DIR/release.json" \
         --title "Pullclip ${TAG}" \
         --notes-file "$NOTES_FILE" \
         --latest

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(DownloadEngine.self) private var engine
+    @Environment(UpdateManager.self) private var updateManager
     @State private var l10n = LocalizationStore.shared
 
     var body: some View {
@@ -65,6 +66,31 @@ struct SettingsView: View {
                     }
                 }
                 .disabled(engine.isUpdatingYtDlp)
+            }
+
+            Divider()
+
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l10n.t("Pullclip v\(updateManager.currentVersion.description)", "Pullclip v\(updateManager.currentVersion.description)"))
+                        .font(.callout.weight(.medium))
+                    if let release = updateManager.activeRelease, updateManager.hasAvailableUpdate {
+                        Text(l10n.t("Update available: \(release.tagName)", "有可用更新：\(release.tagName)"))
+                            .font(.caption)
+                            .foregroundStyle(Color.accentColor)
+                    } else {
+                        Text(l10n.t("In-place self-update via GitHub Releases", "通过 GitHub Releases 自动就地更新"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Button(l10n.t(
+                    updateManager.hasAvailableUpdate ? "Install Update…" : "Check for Updates",
+                    updateManager.hasAvailableUpdate ? "安装更新…" : "检查更新"
+                )) {
+                    updateManager.presentManualCheck()
+                }
             }
         }
         .padding(14)

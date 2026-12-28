@@ -10,9 +10,9 @@
     <AssemblyName>PullclipWindows</AssemblyName>
     <RootNamespace>PullclipWindows</RootNamespace>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>2.0.0</Version>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
+    <Version>2.0.1</Version>
+    <AssemblyVersion>2.0.1.0</AssemblyVersion>
+    <FileVersion>2.0.1.0</FileVersion>
     <Product>Pullclip</Product>
     <Company>Pullclip</Company>
     <Description>Native video, audio &amp; GIF downloader for Windows 10/11</Description>

@@ -9,12 +9,64 @@ namespace PullclipWindows;
 public partial class MainWindow : Window
 {
     private ProbeResult? _probe;
+    private readonly UpdateService _updater = new();
+    private UpdateCheckResult? _availableUpdate;
 
     public MainWindow()
     {
         InitializeComponent();
         App.Engine.JobsChanged += () => Dispatcher.Invoke(RefreshJobs);
         RefreshJobs();
+        Loaded += async (_, _) => await RunSilentUpdateCheckAsync();
+    }
+
+    private async Task RunSilentUpdateCheckAsync()
+    {
+        var result = await _updater.CheckForUpdatesAsync(manual: false);
+        if (result.Status == UpdateCheckStatus.UpdateAvailable && result.Release is not null)
+        {
+            _availableUpdate = result;
+            UpdateBtn.Content = $"Update {result.Release.TagName}";
+        }
+    }
+
+    private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateBtn.IsEnabled = false;
+        try
+        {
+            var result = _availableUpdate ?? await _updater.CheckForUpdatesAsync(manual: true);
+            if (result.Status == UpdateCheckStatus.UpdateAvailable && result.Release is not null)
+            {
+                _availableUpdate = result;
+                var answer = MessageBox.Show(
+                    $"Pullclip {result.Release.TagName} is available (current: v{result.CurrentVersion}).\n\nDownload and install in place now?",
+                    "Pullclip Update",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Information);
+                if (answer == MessageBoxResult.Yes)
+                {
+                    var progress = new Progress<UpdateProgress>(p => StatusBanner.Text = p.Stage);
+                    await _updater.DownloadAndApplyUpdateAsync(result, () => Dispatcher.Invoke(() => Application.Current.Shutdown()), progress);
+                }
+            }
+            else if (result.Status == UpdateCheckStatus.UpToDate)
+            {
+                MessageBox.Show($"Pullclip v{result.CurrentVersion} is up to date.", "Pullclip Update", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else if (result.Status == UpdateCheckStatus.Error)
+            {
+                MessageBox.Show(result.ErrorMessage ?? "Update check failed.", "Pullclip Update", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Pullclip Update", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            UpdateBtn.IsEnabled = true;
+        }
     }
 
     private string? SelectedCookieBrowser()

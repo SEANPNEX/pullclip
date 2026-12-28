@@ -16,6 +16,9 @@ import app.pullclip.model.MediaItem
 import app.pullclip.model.ProbeResult
 import app.pullclip.model.SiteKind
 import app.pullclip.model.VideoQuality
+import app.pullclip.update.ReleaseInfo
+import app.pullclip.update.UpdateManager
+import app.pullclip.update.UpdateUiState
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CancellationException
@@ -60,11 +63,17 @@ class PullclipViewModel(app: Application) : AndroidViewModel(app) {
     private val _uiState = MutableStateFlow(PullclipUiState())
     val uiState: StateFlow<PullclipUiState> = _uiState.asStateFlow()
 
+    val updateManager = UpdateManager(app)
+    val updateState: StateFlow<UpdateUiState> = updateManager.state
+
     private val json = Json { ignoreUnknownKeys = true }
     private val slots = Semaphore(2)
     private val runningJobs = ConcurrentHashMap<String, Job>()
 
     init {
+        viewModelScope.launch {
+            updateManager.checkForUpdates(silent = true)
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val ffmpegFile = File(app.applicationInfo.nativeLibraryDir, "libffmpeg.so")
             val hasFfmpeg = ffmpegFile.isFile
@@ -104,6 +113,39 @@ class PullclipViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearToast() {
         _uiState.update { it.copy(toast = null) }
+    }
+
+    fun checkForUpdates(manual: Boolean = true) {
+        viewModelScope.launch {
+            updateManager.checkForUpdates(silent = !manual)
+        }
+    }
+
+    fun downloadAndInstallUpdate(release: ReleaseInfo) {
+        viewModelScope.launch {
+            val result = updateManager.downloadAndVerify(release)
+            result.onSuccess { apkFile ->
+                val launched = updateManager.installApk(getApplication(), apkFile)
+                if (!launched) {
+                    _uiState.update { it.copy(toast = "Enable 'Install unknown apps' for Pullclip, then tap Install again.") }
+                }
+            }
+        }
+    }
+
+    fun installDownloadedApk(apkFile: File) {
+        val launched = updateManager.installApk(getApplication(), apkFile)
+        if (!launched) {
+            _uiState.update { it.copy(toast = "Enable 'Install unknown apps' for Pullclip, then tap Install again.") }
+        }
+    }
+
+    fun skipUpdate(version: String) {
+        updateManager.skipVersion(version)
+    }
+
+    fun dismissUpdate() {
+        updateManager.dismiss()
     }
 
     fun selectItem(index: Int) {

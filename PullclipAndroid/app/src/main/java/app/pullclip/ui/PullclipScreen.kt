@@ -17,7 +17,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,14 +62,26 @@ import app.pullclip.model.GifKind
 import app.pullclip.model.JobStatus
 import app.pullclip.model.VideoQuality
 import app.pullclip.store.PullclipViewModel
+import app.pullclip.update.UpdateUiState
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PullclipScreen(viewModel: PullclipViewModel) {
     val state by viewModel.uiState.collectAsState()
+    val updateState by viewModel.updateState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboard = LocalClipboardManager.current
     var showSettings by remember { mutableStateOf(false) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(updateState) {
+        if (updateState is UpdateUiState.Available ||
+            updateState is UpdateUiState.Downloading ||
+            updateState is UpdateUiState.ReadyToInstall
+        ) {
+            showUpdateDialog = true
+        }
+    }
 
     LaunchedEffect(state.toast) {
         val msg = state.toast ?: return@LaunchedEffect
@@ -76,11 +90,37 @@ fun PullclipScreen(viewModel: PullclipViewModel) {
     }
 
     val lang = state.language
+    if (showUpdateDialog && updateState !is UpdateUiState.Idle) {
+        UpdateDialog(
+            state = updateState,
+            currentVersion = viewModel.updateManager.currentVersion,
+            lang = lang,
+            onDownload = { viewModel.downloadAndInstallUpdate(it) },
+            onInstall = { viewModel.installDownloadedApk(it) },
+            onSkip = {
+                viewModel.skipUpdate(it)
+                showUpdateDialog = false
+            },
+            onRetry = { viewModel.checkForUpdates(manual = true) },
+            onDismiss = {
+                showUpdateDialog = false
+                if (updateState is UpdateUiState.UpToDate || updateState is UpdateUiState.Error) {
+                    viewModel.dismissUpdate()
+                }
+            },
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Pullclip", fontWeight = FontWeight.SemiBold) },
                 actions = {
+                    if (updateState is UpdateUiState.Available || updateState is UpdateUiState.ReadyToInstall) {
+                        IconButton(onClick = { showUpdateDialog = true }) {
+                            Icon(Icons.Default.SystemUpdate, contentDescription = "Update available", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                     IconButton(onClick = { showSettings = !showSettings }) {
                         Icon(Icons.Default.Tune, contentDescription = "Settings")
                     }
@@ -115,6 +155,22 @@ fun PullclipScreen(viewModel: PullclipViewModel) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    "Pullclip v${viewModel.updateManager.currentVersion}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                OutlinedButton(onClick = {
+                                    showUpdateDialog = true
+                                    viewModel.checkForUpdates(manual = true)
+                                }) {
+                                    Text(Strings.t(lang, "Check for Updates", "检查更新"))
+                                }
+                            }
                         }
                     }
                 }
@@ -340,4 +396,92 @@ private fun DownloadJobCard(
             }
         }
     }
+}
+
+@Composable
+private fun UpdateDialog(
+    state: UpdateUiState,
+    currentVersion: String,
+    lang: AppLanguage,
+    onDownload: (app.pullclip.update.ReleaseInfo) -> Unit,
+    onInstall: (java.io.File) -> Unit,
+    onSkip: (String) -> Unit,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Strings.t(lang, "App Update", "应用更新")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (state) {
+                    is UpdateUiState.Checking -> {
+                        Text(Strings.t(lang, "Checking for updates…", "正在检查更新…"))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    is UpdateUiState.UpToDate -> {
+                        Text(Strings.t(lang, "Pullclip v$currentVersion is up to date.", "Pullclip v$currentVersion 已是最新版本。"))
+                    }
+                    is UpdateUiState.Available -> {
+                        Text(
+                            Strings.t(lang, "New version ${state.release.tagName} is available (current: v$currentVersion).", "发现新版本 ${state.release.tagName}（当前：v$currentVersion）。"),
+                            fontWeight = FontWeight.Medium,
+                        )
+                        if (state.release.body.isNotBlank()) {
+                            Text(state.release.body.take(400), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    is UpdateUiState.Downloading -> {
+                        val pct = if (state.progress >= 0f) "${(state.progress * 100).toInt()}%" else ""
+                        Text(Strings.t(lang, "Downloading ${state.release.tagName}… $pct", "正在下载 ${state.release.tagName}… $pct"))
+                        if (state.progress >= 0f) {
+                            LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                    is UpdateUiState.ReadyToInstall -> {
+                        Text(Strings.t(lang, "Verified ${state.release.tagName}. Tap Install to upgrade in place.", "${state.release.tagName} 校验通过，点击安装即可覆盖升级。"))
+                    }
+                    is UpdateUiState.Error -> {
+                        Text(state.message, color = MaterialTheme.colorScheme.error)
+                    }
+                    is UpdateUiState.Idle -> Unit
+                }
+            }
+        },
+        confirmButton = {
+            when (state) {
+                is UpdateUiState.Available -> {
+                    Button(onClick = { onDownload(state.release) }) {
+                        Text(Strings.t(lang, "Download & Install", "下载并安装"))
+                    }
+                }
+                is UpdateUiState.ReadyToInstall -> {
+                    Button(onClick = { onInstall(state.apkFile) }) {
+                        Text(Strings.t(lang, "Install", "立即安装"))
+                    }
+                }
+                is UpdateUiState.Error -> {
+                    Button(onClick = onRetry) { Text(Strings.t(lang, "Retry", "重试")) }
+                }
+                else -> {
+                    TextButton(onClick = onDismiss) { Text(Strings.t(lang, "Close", "关闭")) }
+                }
+            }
+        },
+        dismissButton = {
+            when (state) {
+                is UpdateUiState.Available -> {
+                    TextButton(onClick = { onSkip(state.release.version.toString()) }) {
+                        Text(Strings.t(lang, "Skip", "跳过"))
+                    }
+                }
+                is UpdateUiState.ReadyToInstall, is UpdateUiState.Error -> {
+                    TextButton(onClick = onDismiss) { Text(Strings.t(lang, "Later", "稍后")) }
+                }
+                else -> Unit
+            }
+        },
+    )
 }
