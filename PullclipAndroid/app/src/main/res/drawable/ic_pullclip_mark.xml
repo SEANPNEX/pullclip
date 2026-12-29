@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+
+    <path android:pathData="M0,0 H64 V64 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="8"
+                android:startY="4"
+                android:endX="58"
+                android:endY="62">
+                <item android:color="#FF7075FF" android:offset="0.0" />
+                <item android:color="#FF4846E5" android:offset="0.45" />
+                <item android:color="#FF14133A" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path android:pathData="M0,0 H64 V64 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="18"
+                android:centerY="12"
+                android:gradientRadius="38">
+                <item android:color="#88C4CDFF" android:offset="0.0" />
+                <item android:color="#28818CF8" android:offset="0.46" />
+                <item android:color="#004846E5" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Frosted clip frame -->
+    <path
+        android:fillColor="#2EFFFFFF"
+        android:pathData="M16.5,11.5 H47.5 Q52.5,11.5 52.5,16.5 V34.5 Q52.5,39.5 47.5,39.5 H16.5 Q11.5,39.5 11.5,34.5 V16.5 Q11.5,11.5 16.5,11.5 Z"
+        android:strokeColor="#66FFFFFF"
+        android:strokeWidth="0.9" />
+
+    <!-- Trim handles -->
+    <path
+        android:fillColor="#A6E6ECFF"
+        android:pathData="M15.4,20.5 H15.8 A0.9,0.9 0 0,1 16.7,21.4 V29.6 A0.9,0.9 0 0,1 15.8,30.5 H15.4 A0.9,0.9 0 0,1 14.5,29.6 V21.4 A0.9,0.9 0 0,1 15.4,20.5 Z" />
+    <path
+        android:fillColor="#A6E6ECFF"
+        android:pathData="M48.2,20.5 H48.6 A0.9,0.9 0 0,1 49.5,21.4 V29.6 A0.9,0.9 0 0,1 48.6,30.5 H48.2 A0.9,0.9 0 0,1 47.3,29.6 V21.4 A0.9,0.9 0 0,1 48.2,20.5 Z" />
+
+    <!-- Capture dock -->
+    <path
+        android:pathData="M16.5,43.0 V46.6 Q16.5,50.2 20.1,50.2 H43.9 Q47.5,50.2 47.5,46.6 V43.0"
+        android:strokeColor="#E6ECFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.6" />
+
+    <!-- Downward pull arrow -->
+    <path
+        android:pathData="M32,17.8 V38.2 M21.8,29.2 L32,39.4 L42.2,29.2"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.4" />
+</vector>

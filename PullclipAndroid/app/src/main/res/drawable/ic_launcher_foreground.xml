@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Translucent frosted media-clip frame strictly inside 66dp safe zone -->
+    <path
+        android:pathData="M37.4,30.5 H70.6 Q76.4,30.5 76.4,36.3 V55.7 Q76.4,61.5 70.6,61.5 H37.4 Q31.6,61.5 31.6,55.7 V36.3 Q31.6,30.5 37.4,30.5 Z"
+        android:strokeColor="#68FFFFFF"
+        android:strokeWidth="0.65">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="30.5"
+                android:endX="54"
+                android:endY="61.5">
+                <item android:color="#38FFFFFF" android:offset="0.0" />
+                <item android:color="#12C7D2FE" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Left and right timeline trim handles -->
+    <path
+        android:fillColor="#9EE6ECFF"
+        android:pathData="M36,40.5 H36.2 A1,1 0 0,1 37.2,41.5 V50.5 A1,1 0 0,1 36.2,51.5 H36 A1,1 0 0,1 35,50.5 V41.5 A1,1 0 0,1 36,40.5 Z" />
+    <path
+        android:fillColor="#9EE6ECFF"
+        android:pathData="M71.8,40.5 H72 A1,1 0 0,1 73,41.5 V50.5 A1,1 0 0,1 72,51.5 H71.8 A1,1 0 0,1 70.8,50.5 V41.5 A1,1 0 0,1 71.8,40.5 Z" />
+
+    <!-- Subtle drop-shadow pass for 3D depth -->
+    <path
+        android:pathData="M37.2,65.9 V69.7 Q37.2,73.4 40.9,73.4 H67.1 Q70.8,73.4 70.8,69.7 V65.9"
+        android:strokeColor="#520C0B30"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.2" />
+    <path
+        android:pathData="M54,39.3 V61.2 M43.1,51.6 L54,62.5 L64.9,51.6"
+        android:strokeColor="#580C0B30"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6.2" />
+
+    <!-- Clip capture dock -->
+    <path
+        android:pathData="M37.2,64.7 V68.5 Q37.2,72.2 40.9,72.2 H67.1 Q70.8,72.2 70.8,68.5 V64.7"
+        android:strokeColor="#E6ECFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.1" />
+
+    <!-- Sculpted pure-white downward pull arrow -->
+    <path
+        android:pathData="M54,38.0 V59.9 M43.1,50.3 L54,61.2 L64.9,50.3"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="6.1" />
+</vector>

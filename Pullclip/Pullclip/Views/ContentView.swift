@@ -119,15 +119,12 @@ struct ContentView: View {
 
     private var headerBar: some View {
         HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(PullclipTheme.brandGradient)
-                    .frame(width: 34, height: 34)
-                    .shadow(color: PullclipTheme.brandAccent.opacity(0.32), radius: 6, x: 0, y: 2)
-                Image(systemName: "arrow.down.to.line")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
-            }
+            Image("AppMark")
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 34, height: 34)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .shadow(color: PullclipTheme.brandAccent.opacity(0.28), radius: 6, x: 0, y: 2)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("Pullclip")

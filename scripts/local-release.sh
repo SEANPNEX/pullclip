@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-2.0.2}"
+VERSION="${1:-2.0.3}"
 VERSION="${VERSION#v}"
 TAG="v${VERSION}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -104,6 +104,7 @@ cat > "$NOTES_FILE" <<EOF
 Native cross-platform rewrite of Pullclip for **macOS** and **Android** (with Windows WPF source & unit tests included).
 
 ### Highlights
+- **Modern Native App Icons**: Cohesive obsidian-to-indigo glass squircle icon wired natively across macOS (\`Assets.xcassets\` + header emblem), Android (adaptive VectorDrawables + Android 13+ Material You monochrome layer + mipmaps), and Windows (multi-size \`pullclip.ico\` + WPF header mark).
 - **Redesigned Native Frontends (macOS, Android, Windows)**: Unified tactile Pullclip visual system with site-colored detection badges, media thumbnails, mode-aware download actions, trimmed GIF length warnings, and one-tap failed/cancelled job Retry.
 - **macOS 14+ (Swift / SwiftUI)**: Native desktop app (\`Pullclip/\`) with hidden titlebar, visual dual-handle timeline trimmer, shimmer loading, bundled \`ffmpeg\`, auto-detected \`yt-dlp\`, MP4/M4A/GIF trimming, concurrent download queue, and bilingual (\`en\` / \`zh-Hans\`) UI.
 - **Android 10+ (Kotlin / Jetpack Compose / Material 3)**: Native app (\`PullclipAndroid/\`) with custom light/dark Material 3 palette, cached thumbnails, \`youtubedl-android\`, bundled \`arm64-v8a/libffmpeg.so\`, system Share (\`ACTION_SEND\`) receiver, and \`MediaStore\` export.
