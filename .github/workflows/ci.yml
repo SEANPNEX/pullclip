@@ -1,9 +1,8 @@
-name: CI
+name: CI (Manual Dispatch Only)
 
+# Automatic push/PR/tag triggers are disabled; builds and releases run locally on macOS.
+# Dispatch manually from the Actions tab only when you explicitly want a cloud runner check.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
     inputs:
       run_apple:
@@ -23,13 +22,9 @@ on:
         type: boolean
         default: true
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   apple-macos:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_apple }}
+    if: ${{ inputs.run_apple }}
     runs-on: macos-15
     defaults:
       run:
@@ -55,7 +50,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
   android:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_android }}
+    if: ${{ inputs.run_android }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -76,7 +71,7 @@ jobs:
           retention-days: 7
 
   windows:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_windows }}
+    if: ${{ inputs.run_windows }}
     runs-on: windows-latest
     defaults:
       run:
@@ -104,7 +99,7 @@ jobs:
           retention-days: 7
 
   python-cli:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_python }}
+    if: ${{ inputs.run_python }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
