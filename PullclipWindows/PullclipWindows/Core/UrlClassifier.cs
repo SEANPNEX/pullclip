@@ -249,6 +249,26 @@ public static partial class UrlClassifier
         );
     }
 
+    public static IReadOnlyList<VideoQuality> AvailableQualities(MediaItem item, SiteKind site)
+    {
+        if (site == SiteKind.Telegram) return [VideoQuality.Best];
+        var result = new List<VideoQuality> { VideoQuality.Best };
+        var heights = item.SafeHeights;
+        int? top = heights.Count > 0 ? heights[0] : null;
+        var candidates = new (VideoQuality Quality, int Height)[]
+        {
+            (VideoQuality.P1080, 1080),
+            (VideoQuality.P720, 720),
+            (VideoQuality.P480, 480)
+        };
+        foreach (var (quality, height) in candidates)
+        {
+            if (heights.Any(h => h >= height) && top != height)
+                result.Add(quality);
+        }
+        return result;
+    }
+
     public static string SanitizeFilename(string raw, string ext = ".gif", string defaultName = "animation", int maxLen = 120)
     {
         var normalizedExt = ext.StartsWith('.') ? ext : "." + ext;
@@ -313,9 +333,16 @@ public static partial class UrlClassifier
     public static string FormatSize(long? bytes)
     {
         if (bytes is not { } b || b <= 0) return "";
-        if (b > 1_000_000_000) return $"{b / 1e9:F2} GB";
-        if (b > 1_000_000) return $"{b / 1e6:F1} MB";
+        if (b > 1_000_000_000) return $"{(b / 1e9).ToString("F2", CultureInfo.InvariantCulture)} GB";
+        if (b > 1_000_000) return $"{(b / 1e6).ToString("F1", CultureInfo.InvariantCulture)} MB";
         return $"{Math.Max(1, (int)Math.Round(b / 1e3))} KB";
+    }
+
+    public static string FormatSpeed(double? bytesPerSec)
+    {
+        if (bytesPerSec is not { } b || !double.IsFinite(b) || b <= 0) return "";
+        if (b >= 1_000_000) return $"{(b / 1e6).ToString("F1", CultureInfo.InvariantCulture)} MB/s";
+        return $"{Math.Max(1, (int)Math.Round(b / 1e3))} KB/s";
     }
 
     private static string? GetString(JsonElement el, string prop)

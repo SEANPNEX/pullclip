@@ -16,6 +16,7 @@ final class DownloadEngine {
 
     private var activeTasks: [String: Task<Void, Never>] = [:]
     private var activeProcesses: [String: Process] = [:]
+    private var jobRequests: [String: DownloadRequest] = [:]
     private var directGifURLs: Set<String> = []
     private let maxParallel = 2
     private var runningCount = 0
@@ -202,6 +203,7 @@ final class DownloadEngine {
         )
         jobs.insert(job, at: 0)
         let jobID = job.id
+        jobRequests[jobID] = req
 
         let task = Task { [weak self] in
             guard let self else { return }
@@ -228,12 +230,29 @@ final class DownloadEngine {
         }
     }
 
+    func retryJob(id: String) {
+        guard let req = jobRequests[id] else { return }
+        jobs.removeAll { $0.id == id && !$0.status.isActive }
+        jobRequests.removeValue(forKey: id)
+        do {
+            try enqueue(req)
+            showToast(LocalizationStore.shared.t("Retrying download", "正在重试下载"))
+        } catch {
+            showToast(URLClassifier.cleanError(error.localizedDescription))
+        }
+    }
+
     func removeJob(id: String) {
         jobs.removeAll { $0.id == id && !$0.status.isActive }
+        jobRequests.removeValue(forKey: id)
     }
 
     func clearFinished() {
+        let inactiveIDs = Set(jobs.filter { !$0.status.isActive }.map(\.id))
         jobs.removeAll { !$0.status.isActive }
+        for id in inactiveIDs {
+            jobRequests.removeValue(forKey: id)
+        }
     }
 
     // MARK: - Execution

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-2.0.0}"
+VERSION="${1:-2.0.2}"
 VERSION="${VERSION#v}"
 TAG="v${VERSION}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -104,9 +104,11 @@ cat > "$NOTES_FILE" <<EOF
 Native cross-platform rewrite of Pullclip for **macOS** and **Android** (with Windows WPF source & unit tests included).
 
 ### Highlights
-- **macOS 14+ (Swift / SwiftUI)**: Native desktop app (\`Pullclip/\`) replacing Briefcase/Toga WebView, with bundled \`ffmpeg\`, auto-detected \`yt-dlp\`, MP4/M4A/GIF trimming, concurrent download queue, and bilingual (\`en\` / \`zh-Hans\`) UI.
-- **Android 10+ (Kotlin / Jetpack Compose / Material 3)**: Native app (\`PullclipAndroid/\`) with \`youtubedl-android\`, bundled \`arm64-v8a/libffmpeg.so\`, system Share (\`ACTION_SEND\`) receiver, and \`MediaStore\` export.
-- **In-App Self-Update**: Built-in update checker with ETag caching, `release.json` rate-limit fallback, `SHA256SUMS.txt` verification, and in-place upgrade across macOS (`.dmg`/`.zip` atomic swap + relaunch), Android (`FileProvider` in-place APK install), and Windows (installer & portable zip).
+- **Redesigned Native Frontends (macOS, Android, Windows)**: Unified tactile Pullclip visual system with site-colored detection badges, media thumbnails, mode-aware download actions, trimmed GIF length warnings, and one-tap failed/cancelled job Retry.
+- **macOS 14+ (Swift / SwiftUI)**: Native desktop app (\`Pullclip/\`) with hidden titlebar, visual dual-handle timeline trimmer, shimmer loading, bundled \`ffmpeg\`, auto-detected \`yt-dlp\`, MP4/M4A/GIF trimming, concurrent download queue, and bilingual (\`en\` / \`zh-Hans\`) UI.
+- **Android 10+ (Kotlin / Jetpack Compose / Material 3)**: Native app (\`PullclipAndroid/\`) with custom light/dark Material 3 palette, cached thumbnails, \`youtubedl-android\`, bundled \`arm64-v8a/libffmpeg.so\`, system Share (\`ACTION_SEND\`) receiver, and \`MediaStore\` export.
+- **Windows 10/11 (C# / .NET 8 WPF)**: Fluent-styled desktop UI (\`PullclipWindows/\`) with live language switcher, preview thumbnails, quality/GIF controls, and full queue actions (\`Cancel\`, \`Open\`, \`Folder\`, \`Retry\`, \`Remove\`).
+- **In-App Self-Update**: Built-in update checker with ETag caching, \`release.json\` rate-limit fallback, \`SHA256SUMS.txt\` verification, and in-place upgrade across macOS (\`.dmg\`/\`.zip\` atomic swap + relaunch), Android (\`FileProvider\` in-place APK install), and Windows (installer & portable zip).
 - **Supported Sources**: YouTube / Shorts, X (Twitter), Bilibili, public Telegram channel posts (including media albums), and direct \`.gif\` links.
 
 ### Downloads

@@ -4,9 +4,32 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      run_apple:
+        description: "Run macOS SwiftUI build & XCTest (macos-15)"
+        type: boolean
+        default: true
+      run_android:
+        description: "Run Android Compose tests & Debug APK (ubuntu-latest)"
+        type: boolean
+        default: true
+      run_windows:
+        description: "Run Windows WPF tests, publish & smoke test (windows-latest)"
+        type: boolean
+        default: true
+      run_python:
+        description: "Run legacy Python CLI unittest suite (ubuntu-latest)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   apple-macos:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_apple }}
     runs-on: macos-15
     defaults:
       run:
@@ -32,6 +55,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
   android:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_android }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -45,8 +69,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests & Debug APK
         run: sh ./gradlew testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pullclip-android-debug-apk
+          path: PullclipAndroid/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
 
   windows:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_windows }}
     runs-on: windows-latest
     defaults:
       run:
@@ -62,15 +92,27 @@ jobs:
         run: dotnet build PullclipWindows/PullclipWindows.csproj -c Release
       - name: Startup Smoke Test
         run: ./PullclipWindows/bin/Release/net8.0-windows10.0.19041.0/PullclipWindows.exe --startup-smoke-test
+      - name: Publish Portable Zip
+        shell: pwsh
+        run: |
+          dotnet publish PullclipWindows/PullclipWindows.csproj -c Release -r win-x64 --self-contained false -o publish/PullclipWindows
+          Compress-Archive -Path publish/PullclipWindows/* -DestinationPath publish/Pullclip-win-x64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pullclip-windows-x64
+          path: PullclipWindows/publish/Pullclip-win-x64.zip
+          retention-days: 7
 
   python-cli:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_python }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install & Run pytest
+      - name: Install dependencies & run unittest
         run: |
-          pip install -e ".[dev]"
-          pytest -q
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          PYTHONPATH=src python -m unittest discover -s tests -v

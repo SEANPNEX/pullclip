@@ -299,6 +299,39 @@ class PullclipViewModel(app: Application) : AndroidViewModel(app) {
         updateJob(id) { it.copy(status = JobStatus.CANCELLED) }
     }
 
+    fun retryJob(id: String) {
+        val old = _uiState.value.jobs.firstOrNull { it.id == id && !it.status.isActive } ?: return
+        val newId = UUID.randomUUID().toString().replace("-", "").take(10)
+        val fresh = DownloadJob(
+            id = newId,
+            url = old.url,
+            site = old.site,
+            title = old.title,
+            thumbnail = old.thumbnail,
+            mode = old.mode,
+            quality = old.quality,
+            itemIndex = old.itemIndex,
+            fps = old.fps,
+            width = old.width,
+            start = old.start,
+            end = old.end,
+            duration = old.duration,
+            isDirectGif = old.isDirectGif,
+        )
+        _uiState.update { state ->
+            state.copy(
+                jobs = listOf(fresh) + state.jobs.filterNot { it.id == id },
+                toast = "Retrying download",
+            )
+        }
+        val coroutineJob = viewModelScope.launch(Dispatchers.IO) {
+            slots.withPermit {
+                executeJob(fresh)
+            }
+        }
+        runningJobs[newId] = coroutineJob
+    }
+
     fun removeJob(id: String) {
         _uiState.update { s -> s.copy(jobs = s.jobs.filterNot { it.id == id && !it.status.isActive }) }
     }

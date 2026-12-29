@@ -7,19 +7,28 @@ struct UpdateSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(Color.accentColor)
-                Text(l10n.t("Software Update", "应用更新"))
-                    .font(.headline)
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(PullclipTheme.brandGradient)
+                        .frame(width: 36, height: 36)
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l10n.t("Software Update", "应用更新"))
+                        .font(.headline)
+                    Text("Pullclip v\(updateManager.currentVersion.description)")
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
-                Text("v\(updateManager.currentVersion.description)")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
             }
 
             contentBody
+
+            Divider()
 
             HStack {
                 Button(l10n.t("Release Page", "发布页")) {
@@ -33,7 +42,7 @@ struct UpdateSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 440)
+        .frame(width: 450)
     }
 
     @ViewBuilder
@@ -55,7 +64,7 @@ struct UpdateSheet: View {
                 ),
                 systemImage: "checkmark.circle.fill"
             )
-            .foregroundStyle(.green)
+            .foregroundStyle(PullclipTheme.success)
             .padding(.vertical, 12)
 
         case .available(let release):
@@ -64,12 +73,21 @@ struct UpdateSheet: View {
         case .downloading(let release, let progress):
             releaseDetails(release)
             VStack(alignment: .leading, spacing: 6) {
-                ProgressView(value: progress)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(PullclipTheme.sunkenTrack)
+                        Capsule()
+                            .fill(PullclipTheme.brandGradient)
+                            .frame(width: max(4, geo.size.width * CGFloat(min(max(progress, 0), 1))))
+                    }
+                }
+                .frame(height: 6)
+
                 Text(l10n.t(
                     "Downloading \(release.macAsset?.name ?? release.tagName)… \(Int(progress * 100))%",
                     "正在下载 \(release.macAsset?.name ?? release.tagName)… \(Int(progress * 100))%"
                 ))
-                .font(.caption)
+                .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
             }
 
@@ -80,7 +98,7 @@ struct UpdateSheet: View {
                 systemImage: "checkmark.shield.fill"
             )
             .font(.callout)
-            .foregroundStyle(.green)
+            .foregroundStyle(PullclipTheme.success)
 
         case .installing(let release):
             HStack(spacing: 10) {
@@ -95,7 +113,7 @@ struct UpdateSheet: View {
         case .error(let message):
             VStack(alignment: .leading, spacing: 8) {
                 Label(l10n.t("Update failed", "更新失败"), systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(PullclipTheme.warning)
                 Text(message)
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -124,7 +142,7 @@ struct UpdateSheet: View {
                 }
                 .frame(maxHeight: 160)
                 .padding(10)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                .background(PullclipTheme.sunkenTrack, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
     }
@@ -137,29 +155,33 @@ struct UpdateSheet: View {
                 updateManager.skipVersion(release.version)
                 dismiss()
             }
+            .buttonStyle(SecondaryActionButtonStyle())
             Button(l10n.t("Update & Relaunch", "下载并更新重启")) {
                 Task { await updateManager.downloadAndInstallUpdate() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(PrimaryActionButtonStyle(compact: true))
 
         case .readyToInstall:
             Button(l10n.t("Install & Relaunch", "安装并重启")) {
                 Task { await updateManager.downloadAndInstallUpdate() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(PrimaryActionButtonStyle(compact: true))
 
         case .downloading, .installing:
             Button(l10n.t("Hide", "隐藏")) { dismiss() }
+                .buttonStyle(SecondaryActionButtonStyle())
 
         case .error:
             Button(l10n.t("Close", "关闭")) { dismiss() }
+                .buttonStyle(SecondaryActionButtonStyle())
             Button(l10n.t("Retry", "重试")) {
                 Task { await updateManager.checkForUpdates(manual: true) }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(PrimaryActionButtonStyle(compact: true))
 
         case .idle, .checking, .upToDate:
             Button(l10n.t("Close", "关闭")) { dismiss() }
+                .buttonStyle(SecondaryActionButtonStyle())
                 .keyboardShortcut(.defaultAction)
         }
     }

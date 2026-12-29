@@ -10,10 +10,11 @@ struct PullclipApp: App {
             ContentView()
                 .environment(engine)
                 .environment(updateManager)
-                .frame(minWidth: 540, idealWidth: 640, minHeight: 560, idealHeight: 740)
+                .frame(minWidth: 540, idealWidth: 660, minHeight: 580, idealHeight: 780)
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 640, height: 740)
+        .defaultSize(width: 660, height: 780)
         .commands {
             CommandGroup(after: .appInfo) {
                 Button(LocalizationStore.shared.t("Check for Updates…", "检查更新…")) {

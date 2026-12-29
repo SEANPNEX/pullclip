@@ -13,6 +13,7 @@ public sealed class DownloadEngine : IDisposable
     private readonly HttpClient _http;
     private readonly SemaphoreSlim _slots;
     private readonly ConcurrentDictionary<string, DownloadJob> _jobs = new();
+    private readonly ConcurrentDictionary<string, DownloadRequest> _requests = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _ctsMap = new();
     private readonly object _fileLock = new();
 
@@ -142,11 +143,24 @@ public sealed class DownloadEngine : IDisposable
 
         var cts = new CancellationTokenSource();
         _jobs[job.Id] = job;
+        _requests[job.Id] = req;
         _ctsMap[job.Id] = cts;
         JobsChanged?.Invoke();
 
         _ = Task.Run(() => RunJobAsync(job, req, cts.Token));
         return job;
+    }
+
+    public DownloadJob? Retry(string jobId)
+    {
+        if (!_jobs.TryGetValue(jobId, out var old) || old.IsActive)
+            return null;
+        if (!_requests.TryGetValue(jobId, out var req))
+            return null;
+
+        _jobs.TryRemove(jobId, out _);
+        _requests.TryRemove(jobId, out _);
+        return Enqueue(req);
     }
 
     public void Cancel(string jobId)
@@ -160,6 +174,7 @@ public sealed class DownloadEngine : IDisposable
         if (_jobs.TryGetValue(jobId, out var job) && !job.IsActive)
         {
             _jobs.TryRemove(jobId, out _);
+            _requests.TryRemove(jobId, out _);
             JobsChanged?.Invoke();
         }
     }
@@ -167,7 +182,10 @@ public sealed class DownloadEngine : IDisposable
     public void ClearFinished()
     {
         foreach (var kv in _jobs.Where(kv => !kv.Value.IsActive).ToList())
+        {
             _jobs.TryRemove(kv.Key, out _);
+            _requests.TryRemove(kv.Key, out _);
+        }
         JobsChanged?.Invoke();
     }
 

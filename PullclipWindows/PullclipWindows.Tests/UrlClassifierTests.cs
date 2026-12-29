@@ -78,4 +78,37 @@ public class UrlClassifierTests
         Assert.Equal(GifKind.X, item.GifKind);
         Assert.True(item.GifOk);
     }
+
+    [Fact]
+    public void AvailableQualities_FiltersBySiteAndHeights()
+    {
+        var yt4k = new MediaItem("1", "4K Clip", Heights: [2160, 1080, 720, 480]);
+        Assert.Equal(
+            [VideoQuality.Best, VideoQuality.P1080, VideoQuality.P720, VideoQuality.P480],
+            UrlClassifier.AvailableQualities(yt4k, SiteKind.YouTube));
+
+        var yt1080 = new MediaItem("2", "HD Clip", Heights: [1080, 720]);
+        Assert.Equal(
+            [VideoQuality.Best, VideoQuality.P720, VideoQuality.P480],
+            UrlClassifier.AvailableQualities(yt1080, SiteKind.YouTube));
+
+        var yt480 = new MediaItem("2b", "SD Clip", Heights: [480]);
+        Assert.Equal(
+            [VideoQuality.Best],
+            UrlClassifier.AvailableQualities(yt480, SiteKind.YouTube));
+
+        var tg = new MediaItem("3", "TG Clip", Heights: [1080, 720]);
+        Assert.Equal(
+            [VideoQuality.Best],
+            UrlClassifier.AvailableQualities(tg, SiteKind.Telegram));
+    }
+
+    [Fact]
+    public void FormatSpeed_FormatsKilobytesAndMegabytes()
+    {
+        Assert.Equal("", UrlClassifier.FormatSpeed(null));
+        Assert.Equal("", UrlClassifier.FormatSpeed(0));
+        Assert.Equal("512 KB/s", UrlClassifier.FormatSpeed(512_000));
+        Assert.Equal("2.5 MB/s", UrlClassifier.FormatSpeed(2_500_000));
+    }
 }
